@@ -38,6 +38,8 @@ import static org.jreleaser.util.StringUtils.isNotBlank
 class SdkmanAnnouncerImpl extends AbstractAnnouncer implements SdkmanAnnouncer {
     final Property<String> consumerKey
     final Property<String> consumerToken
+    final Property<String> username
+    final Property<String> password
     final Property<String> candidate
     final Property<String> releaseNotesUrl
     final Property<String> downloadUrl
@@ -48,6 +50,8 @@ class SdkmanAnnouncerImpl extends AbstractAnnouncer implements SdkmanAnnouncer {
         super(objects)
         consumerKey = objects.property(String).convention(Providers.<String> notDefined())
         consumerToken = objects.property(String).convention(Providers.<String> notDefined())
+        username = objects.property(String).convention(Providers.<String> notDefined())
+        password = objects.property(String).convention(Providers.<String> notDefined())
         candidate = objects.property(String).convention(Providers.<String> notDefined())
         releaseNotesUrl = objects.property(String).convention(Providers.<String> notDefined())
         downloadUrl = objects.property(String).convention(Providers.<String> notDefined())
@@ -67,6 +71,8 @@ class SdkmanAnnouncerImpl extends AbstractAnnouncer implements SdkmanAnnouncer {
         super.isSet() ||
             consumerKey.present ||
             consumerToken.present ||
+            username.present ||
+            password.present ||
             candidate.present ||
             releaseNotesUrl.present ||
             downloadUrl.present ||
@@ -78,6 +84,8 @@ class SdkmanAnnouncerImpl extends AbstractAnnouncer implements SdkmanAnnouncer {
         fillProperties(announcer)
         if (consumerKey.present) announcer.consumerKey = consumerKey.get()
         if (consumerToken.present) announcer.consumerToken = consumerToken.get()
+        if (username.present) announcer.username = username.get()
+        if (password.present) announcer.password = password.get()
         if (candidate.present) announcer.candidate = candidate.get()
         if (releaseNotesUrl.present) announcer.releaseNotesUrl = releaseNotesUrl.get()
         if (downloadUrl.present) announcer.downloadUrl = downloadUrl.get()

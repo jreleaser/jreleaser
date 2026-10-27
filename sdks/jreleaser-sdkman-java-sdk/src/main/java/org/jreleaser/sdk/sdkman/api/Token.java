@@ -17,20 +17,18 @@
  */
 package org.jreleaser.sdk.sdkman.api;
 
-import feign.RequestLine;
-
 /**
  * @author Andres Almiray
- * @since 0.1.0
+ * @since 1.27.0
  */
-@org.jreleaser.infra.nativeimage.annotations.ProxyConfig
-public interface SdkmanAPI {
-    @RequestLine("POST /announce/struct")
-    void announce(Announce announce);
+public class Token {
+    private String token;
 
-    @RequestLine("PUT /candidates/default")
-    void setDefault(Candidate candidate);
+    public String getToken() {
+        return token;
+    }
 
-    @RequestLine("POST /versions")
-    void release(Release release);
+    public void setToken(String token) {
+        this.token = token;
+    }
 }

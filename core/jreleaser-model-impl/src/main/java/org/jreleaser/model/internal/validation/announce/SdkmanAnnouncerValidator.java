@@ -21,16 +21,9 @@ import org.jreleaser.bundle.RB;
 import org.jreleaser.model.Active;
 import org.jreleaser.model.internal.JReleaserContext;
 import org.jreleaser.model.internal.announce.SdkmanAnnouncer;
-import org.jreleaser.model.internal.packagers.SdkmanPackager;
 import org.jreleaser.util.Errors;
 
 import static org.jreleaser.model.Constants.MAGIC_SET;
-import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_CONSUMER_KEY;
-import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_CONSUMER_TOKEN;
-import static org.jreleaser.model.internal.validation.common.Validator.checkProperty;
-import static org.jreleaser.model.internal.validation.common.Validator.validateTimeout;
-import static org.jreleaser.util.CollectionUtils.listOf;
-import static org.jreleaser.util.StringUtils.isBlank;
 
 /**
  * @author Andres Almiray
@@ -66,47 +59,7 @@ public final class SdkmanAnnouncerValidator {
             return;
         }
 
-        announcer.setConsumerKey(
-            checkProperty(context,
-                listOf(
-                    "announce.sdkman.consumer.key",
-                    SDKMAN_CONSUMER_KEY),
-                "announce.sdkman.consumerKey",
-                announcer.getConsumerKey(),
-                errors,
-                context.isDryrun()));
-
-        announcer.setConsumerToken(
-            checkProperty(context,
-                listOf(
-                    "announce.sdkman.consumer.token",
-                    SDKMAN_CONSUMER_TOKEN),
-                "announce.sdkman.consumerToken",
-                announcer.getConsumerToken(),
-                errors,
-                context.isDryrun()));
-
-        SdkmanPackager sdkmanPackager = context.getModel().getPackagers().getSdkman();
-        if (isBlank(announcer.getConsumerKey()) && sdkmanPackager.isEnabled()) {
-            announcer.setConsumerKey(sdkmanPackager.getConsumerKey());
-        }
-        if (isBlank(announcer.getConsumerToken()) && sdkmanPackager.isEnabled()) {
-            announcer.setConsumerToken(sdkmanPackager.getConsumerToken());
-        }
-
-        if (isBlank(announcer.getReleaseNotesUrl())) {
-            announcer.setReleaseNotesUrl(context.getModel().getRelease().getReleaser().getReleaseNotesUrl());
-        }
-
-        if (context.getModel().getActiveDistributions().isEmpty()) {
-            errors.warning(RB.$("validation_skdman_disable"));
-            announcer.disable();
-        }
-
-        if (null == announcer.getCommand()) {
-            announcer.setCommand(org.jreleaser.model.Sdkman.Command.MAJOR);
-        }
-
-        validateTimeout(announcer);
+        context.getLogger().warn(RB.$("validation_sdkman_announcer_disabled"));
+        announcer.disable();
     }
 }

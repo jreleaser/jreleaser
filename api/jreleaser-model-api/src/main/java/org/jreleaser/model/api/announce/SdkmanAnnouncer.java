@@ -23,12 +23,17 @@ import org.jreleaser.model.Sdkman;
  * @author Andres Almiray
  * @since 0.1.0
  */
+@Deprecated
 public interface SdkmanAnnouncer extends Announcer {
     String TYPE = "sdkman";
 
     String getConsumerKey();
 
     String getConsumerToken();
+
+    String getUsername();
+
+    String getPassword();
 
     String getCandidate();
 

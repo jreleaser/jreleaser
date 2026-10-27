@@ -21,40 +21,37 @@ import static org.jreleaser.util.StringUtils.requireNonBlank;
 
 /**
  * @author Andres Almiray
- * @since 0.1.0
+ * @since 1.28.0
  */
-public class Candidate {
-    protected String candidate;
-    protected String version;
+public class Vendor {
+    protected String email;
+    protected String password;
 
-    public String getCandidate() {
-        return candidate;
+    public String getEmail() {
+        return email;
     }
 
-    public void setCandidate(String candidate) {
-        this.candidate = candidate;
+    public void setEmail(String email) {
+        this.email = email;
     }
 
-    public String getVersion() {
-        return version;
+    public String getPassword() {
+        return password;
     }
 
-    public void setVersion(String version) {
-        this.version = version;
+    public void setPassword(String password) {
+        this.password = password;
     }
 
     @Override
     public String toString() {
-        return "Candidate[" +
-            "candidate='" + candidate + '\'' +
-            ", version='" + version + '\'' +
-            ']';
+        return "Vendor";
     }
 
-    public static Candidate of(String candidate, String version) {
-        Candidate o = new Candidate();
-        o.candidate = requireNonBlank(candidate, "'candidate' must not be blank").trim();
-        o.version = requireNonBlank(version, "'version' must not be blank").trim();
+    public static Vendor of(String email, String password) {
+        Vendor o = new Vendor();
+        o.email = requireNonBlank(email, "'email' must not be blank").trim();
+        o.password = requireNonBlank(password, "'password' must not be blank").trim();
         return o;
     }
 }

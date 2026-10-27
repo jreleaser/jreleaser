@@ -18,12 +18,12 @@
 package org.jreleaser.sdk.sdkman;
 
 import org.jreleaser.model.api.JReleaserContext;
+import org.jreleaser.sdk.sdkman.api.Version;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.jreleaser.util.StringUtils.isBlank;
-import static org.jreleaser.util.StringUtils.isNotBlank;
 import static org.jreleaser.util.StringUtils.requireNonBlank;
 
 /**
@@ -31,25 +31,23 @@ import static org.jreleaser.util.StringUtils.requireNonBlank;
  * @since 0.1.0
  */
 public class ReleaseSdkmanCommand extends AbstractSdkmanCommand {
-    private final Map<String, String> platforms = new LinkedHashMap<>();
+    private final Map<String, Version> versions = new LinkedHashMap<>();
 
     private ReleaseSdkmanCommand(JReleaserContext context,
                                  String apiHost,
                                  int connectTimeout,
                                  int readTimeout,
-                                 String consumerKey,
-                                 String consumerToken,
-                                 String candidate,
-                                 String version,
+                                 String username,
+                                 String password,
                                  boolean dryrun,
-                                 Map<String, String> platforms) {
-        super(context, apiHost, connectTimeout, readTimeout, consumerKey, consumerToken, candidate, version, dryrun);
-        this.platforms.putAll(platforms);
+                                 Map<String, Version> versions) {
+        super(context, apiHost, connectTimeout, readTimeout, username, password, dryrun);
+        this.versions.putAll(versions);
     }
 
     @Override
     public void execute() throws SdkmanException {
-        sdkman.release(candidate, version, platforms);
+        sdkman.release(versions);
     }
 
     public static Builder builder(JReleaserContext context) {
@@ -57,7 +55,7 @@ public class ReleaseSdkmanCommand extends AbstractSdkmanCommand {
     }
 
     public static class Builder extends AbstractSdkmanCommand.Builder<Builder> {
-        private final Map<String, String> platforms = new LinkedHashMap<>();
+        private final Map<String, Version> versions = new LinkedHashMap<>();
         private String url;
 
         protected Builder(JReleaserContext context) {
@@ -72,60 +70,30 @@ public class ReleaseSdkmanCommand extends AbstractSdkmanCommand {
             return this;
         }
 
-        /**
-         * Platform to downloadable URL mappings.
-         * Supported platforms are:
-         * <ul>
-         * <li>MAC_OSX</li>
-         * <li>WINDOWS_64</li>
-         * <li>LINUX_64</li>
-         * <li>LINUX_32</li>
-         * </ul>
-         * Example:
-         * <pre>
-         *     "MAC_OSX"   :"https://host/micronaut-x.y.z-macosx.zip"
-         *     "LINUX_64"  :"https://host/micronaut-x.y.z-linux64.zip"
-         *     "WINDOWS_64":"https://host/micronaut-x.y.z-win.zip"
-         * </pre>
-         */
-        public Builder platforms(Map<String, String> platforms) {
-            this.platforms.putAll(platforms);
-            return this;
-        }
-
-        public Builder platform(String platform, String url) {
-            this.platforms.put(
-                requireNonBlank(platform, "'platform' must not be blank").trim(),
-                requireNonBlank(url, "'url' must not be blank").trim());
+        public Builder versions(Map<String, Version> versions) {
+            this.versions.putAll(versions);
             return this;
         }
 
         public ReleaseSdkmanCommand build() {
-            requireNonBlank(apiHost, "'apiHost' must not be blank");
-            requireNonBlank(consumerKey, "'consumerKey' must not be blank");
-            requireNonBlank(consumerToken, "'consumerToken' must not be blank");
-            requireNonBlank(candidate, "'candidate' must not be blank");
-            requireNonBlank(version, "'version' must not be blank");
+            requireNonBlank(apiHost(), "'apiHost' must not be blank");
+            requireNonBlank(username, "'username' must not be blank");
+            requireNonBlank(password, "'password' must not be blank");
 
             // url is required if platforms is empty
-            if ((platforms.isEmpty()) && isBlank(url)) {
+            if ((versions.isEmpty()) && isBlank(url)) {
                 throw new IllegalArgumentException("Missing url");
-            }
-            if (isNotBlank(url)) {
-                platforms.put("UNIVERSAL", url);
             }
 
             return new ReleaseSdkmanCommand(
                 context,
-                apiHost,
+                apiHost(),
                 connectTimeout,
                 readTimeout,
-                consumerKey,
-                consumerToken,
-                candidate,
-                version,
+                username,
+                password,
                 dryrun,
-                platforms);
+                versions);
         }
     }
 }

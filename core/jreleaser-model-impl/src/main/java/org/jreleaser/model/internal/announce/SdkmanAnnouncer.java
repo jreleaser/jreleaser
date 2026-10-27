@@ -31,11 +31,14 @@ import static org.jreleaser.model.internal.common.Secrets.sanitizeSecret;
  * @author Andres Almiray
  * @since 0.1.0
  */
+@Deprecated
 public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, org.jreleaser.model.api.announce.SdkmanAnnouncer> {
-    private static final long serialVersionUID = 6870988423400683133L;
+    private static final long serialVersionUID = -183460715328732015L;
 
     private String consumerKey;
     private String consumerToken;
+    private String username;
+    private String password;
     private String candidate;
     private String releaseNotesUrl;
     private String downloadUrl;
@@ -43,7 +46,7 @@ public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, or
 
     @JsonIgnore
     private final org.jreleaser.model.api.announce.SdkmanAnnouncer immutable = new org.jreleaser.model.api.announce.SdkmanAnnouncer() {
-        private static final long serialVersionUID = 733706145901019309L;
+        private static final long serialVersionUID = -2298839674553553314L;
 
         @Override
         public String getType() {
@@ -58,6 +61,16 @@ public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, or
         @Override
         public String getConsumerToken() {
             return consumerToken;
+        }
+
+        @Override
+        public String getUsername() {
+            return username;
+        }
+
+        @Override
+        public String getPassword() {
+            return password;
         }
 
         @Override
@@ -143,8 +156,8 @@ public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, or
     @Override
     public void merge(SdkmanAnnouncer source) {
         super.merge(source);
-        this.consumerKey = merge(this.consumerKey, source.consumerKey);
-        this.consumerToken = merge(this.consumerToken, source.consumerToken);
+        this.username = merge(this.username, source.username);
+        this.password = merge(this.password, source.password);
         this.candidate = merge(this.candidate, source.candidate);
         this.releaseNotesUrl = merge(this.releaseNotesUrl, source.releaseNotesUrl);
         this.downloadUrl = merge(this.downloadUrl, source.downloadUrl);
@@ -170,6 +183,22 @@ public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, or
 
     public void setConsumerToken(String consumerToken) {
         this.consumerToken = consumerToken;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
     }
 
     public String getCandidate() {
@@ -218,8 +247,8 @@ public final class SdkmanAnnouncer extends AbstractAnnouncer<SdkmanAnnouncer, or
 
     @Override
     protected void asMap(boolean full, Map<String, Object> props) {
-        props.put("consumerKey", sanitizeSecret(consumerKey));
-        props.put("consumerToken", sanitizeSecret(consumerToken));
+        props.put("username", sanitizeSecret(username));
+        props.put("password", sanitizeSecret(password));
         props.put("candidate", candidate);
         props.put("releaseNotesUrl", releaseNotesUrl);
         props.put("downloadUrl", downloadUrl);

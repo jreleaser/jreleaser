@@ -136,27 +136,27 @@ public final class Checksum {
         }
     }
 
-    public static void readHash(JReleaserContext context, Distribution distribution, Algorithm algorithm, Artifact artifact) throws JReleaserException {
+    public static String readHash(JReleaserContext context, Distribution distribution, Algorithm algorithm, Artifact artifact) throws JReleaserException {
         Path artifactPath = artifact.getEffectivePath(context, distribution);
         Path checksumPath = context.getChecksumsDirectory().resolve(distribution.getName())
             .resolve(artifactPath.getFileName() + "." + algorithm.formatted());
 
-        readHash(context, algorithm, artifact, artifactPath, checksumPath);
+        return readHash(context, algorithm, artifact, artifactPath, checksumPath);
     }
 
-    public static void readHash(JReleaserContext context, Algorithm algorithm, Artifact artifact) throws JReleaserException {
+    public static String readHash(JReleaserContext context, Algorithm algorithm, Artifact artifact) throws JReleaserException {
         Path artifactPath = artifact.getEffectivePath(context);
         Path checksumPath = context.getChecksumsDirectory()
             .resolve(artifactPath.getFileName() + "." + algorithm.formatted());
 
-        readHash(context, algorithm, artifact, artifactPath, checksumPath);
+        return readHash(context, algorithm, artifact, artifactPath, checksumPath);
     }
 
-    private static void readHash(JReleaserContext context,
-                                 Algorithm algorithm,
-                                 Artifact artifact,
-                                 Path artifactPath,
-                                 Path checksumPath) throws JReleaserException {
+    private static String readHash(JReleaserContext context,
+                                   Algorithm algorithm,
+                                   Artifact artifact,
+                                   Path artifactPath,
+                                   Path checksumPath) throws JReleaserException {
         if (!Files.exists(artifactPath)) {
             throw new JReleaserException(RB.$("ERROR_artifact_does_not_exist", context.relativizeToBasedir(artifactPath)));
         }
@@ -174,7 +174,9 @@ public final class Checksum {
         try {
             context.getLogger().debug(RB.$("checksum.reading"),
                 context.relativizeToBasedir(checksumPath));
-            artifact.setHash(algorithm, new String(Files.readAllBytes(checksumPath), UTF_8));
+            String hash = new String(Files.readAllBytes(checksumPath), UTF_8);
+            artifact.setHash(algorithm, hash);
+            return hash;
         } catch (IOException e) {
             throw new JReleaserException(RB.$("ERROR_unexpected_error_hash_read", context.relativizeToBasedir(checksumPath)), e);
         }

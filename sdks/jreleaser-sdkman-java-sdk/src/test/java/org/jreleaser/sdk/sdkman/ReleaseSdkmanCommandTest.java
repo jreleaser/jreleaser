@@ -18,36 +18,89 @@
 package org.jreleaser.sdk.sdkman;
 
 import org.jreleaser.model.internal.JReleaserContext;
+import org.jreleaser.sdk.sdkman.api.Version;
 import org.jreleaser.test.WireMockExtension;
+import org.jreleaser.util.Algorithm;
+import org.jreleaser.util.ChecksumUtils;
+import org.jreleaser.util.CollectionUtils;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import java.io.IOException;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.unauthorized;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_LINUX_X64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_MAC_X64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_WINDOWS_X64;
 
 class ReleaseSdkmanCommandTest {
+    private static final String TOKEN = "ABCDEF1234567890";
+    private static final String UNIVERSAL = "universal";
+    private static final String STABLE = "stable";
+    public static final String CANDIDATE = "jreleaser";
+
     @RegisterExtension
     WireMockExtension api = new WireMockExtension(options().dynamicPort());
 
     @Test
-    void testSingleUniversalRelease() throws SdkmanException {
+    void testLoginWithWrongUsername() throws IOException {
+        // testing for non-matching password, and non-matching candidate
+        // using stubs results in the same test setup
+
         // given:
-        stubFor(post(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT))
-            .willReturn(okJson("{\"status\": 201, \"message\":\"success\"}")));
+        stubFor(post(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT))
+            .willReturn(unauthorized()));
+
+        Map<String, Version> versions = new LinkedHashMap<>();
+        Version version = createVersionFor("1.0.0");
+        versions.put(version.getPlatform(), version);
 
         ReleaseSdkmanCommand command = ReleaseSdkmanCommand
             .builder(JReleaserContext.empty().asImmutable())
             .apiHost(api.baseUrl())
-            .consumerKey("CONSUMER_KEY")
-            .consumerToken("CONSUMER_TOKEN")
-            .candidate("jreleaser")
-            .version("1.0.0")
-            .url("https://host/jreleaser-1.0.0.zip")
+            .username("USERNAME_XYZ")
+            .password("PASSWORD")
+            .versions(versions)
+            .connectTimeout(20)
+            .readTimeout(60)
+            .dryrun(false)
+            .build();
+
+        // when:
+        Assertions.assertThrows(SdkmanException.class, command::execute);
+
+        // then:
+        verify(1, postRequestedFor(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT)));
+    }
+
+    @Test
+    void testSingleUniversalRelease() throws IOException, SdkmanException {
+        // given:
+        stubFor(post(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT))
+            .willReturn(okJson("{\"token\":\"" + TOKEN + "\"}")));
+        stubFor(post(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT))
+            .willReturn(okJson("{}")));
+
+        Map<String, Version> versions = new LinkedHashMap<>();
+        Version version = createVersionFor("1.0.0");
+        versions.put(version.getPlatform(), version);
+
+        ReleaseSdkmanCommand command = ReleaseSdkmanCommand
+            .builder(JReleaserContext.empty().asImmutable())
+            .apiHost(api.baseUrl())
+            .username("USERNAME")
+            .password("PASSWORD")
+            .versions(versions)
             .connectTimeout(20)
             .readTimeout(60)
             .dryrun(false)
@@ -58,27 +111,35 @@ class ReleaseSdkmanCommandTest {
 
         // then:
         Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
-            "   \"candidate\": \"jreleaser\",\n" +
-            "   \"version\": \"1.0.0\",\n" +
-            "   \"platform\": \"UNIVERSAL\",\n" +
-            "   \"url\": \"https://host/jreleaser-1.0.0.zip\"\n" +
+            "   \"candidate\": \"" + version.getCandidate() + "\",\n" +
+            "   \"version\": \"" + version.getVersion() + "\",\n" +
+            "   \"platform\": \"" + version.getPlatform() + "\",\n" +
+            "   \"url\": \"" + version.getUrl() + "\",\n" +
+            "   \"sha256sum\": \"" + version.getSha256sum() + "\",\n" +
+            "   \"sha512sum\": \"" + version.getSha512sum() + "\",\n" +
+            "   \"tags\": [\"stable\"]\n" +
             "}");
     }
 
     @Test
-    void testSinglePlatformRelease() throws SdkmanException {
+    void testMultiplePlatformRelease() throws IOException, SdkmanException {
         // given:
+        stubFor(post(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT))
+            .willReturn(okJson("{\"token\":\"" + TOKEN + "\"}")));
         stubFor(post(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT))
-            .willReturn(okJson("{\"status\": 201, \"message\":\"success\"}")));
+            .willReturn(okJson("{}")));
+
+        Map<String, Version> versions = new LinkedHashMap<>();
+        for (String platform : new String[]{PLATFORM_MAC_X64, PLATFORM_LINUX_X64, PLATFORM_WINDOWS_X64}) {
+            versions.put(platform, createVersionFor("1.0.0", platform));
+        }
 
         ReleaseSdkmanCommand command = ReleaseSdkmanCommand
             .builder(JReleaserContext.empty().asImmutable())
             .apiHost(api.baseUrl())
-            .consumerKey("CONSUMER_KEY")
-            .consumerToken("CONSUMER_TOKEN")
-            .candidate("jreleaser")
-            .version("1.0.0")
-            .platform("MAC_OSX", "https://host/jreleaser-1.0.0.zip")
+            .username("USERNAME")
+            .password("PASSWORD")
+            .versions(versions)
             .connectTimeout(20)
             .readTimeout(60)
             .dryrun(false)
@@ -88,76 +149,68 @@ class ReleaseSdkmanCommandTest {
         command.execute();
 
         // then:
-        Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
-            "   \"candidate\": \"jreleaser\",\n" +
-            "   \"version\": \"1.0.0\",\n" +
-            "   \"platform\": \"MAC_OSX\",\n" +
-            "   \"url\": \"https://host/jreleaser-1.0.0.zip\"\n" +
-            "}");
+        for (String platform : new String[]{PLATFORM_MAC_X64, PLATFORM_LINUX_X64, PLATFORM_WINDOWS_X64}) {
+            Version version = versions.get(platform);
+            Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
+                "   \"candidate\": \"" + version.getCandidate() + "\",\n" +
+                "   \"version\": \"" + version.getVersion() + "\",\n" +
+                "   \"platform\": \"" + version.getPlatform() + "\",\n" +
+                "   \"url\": \"" + version.getUrl() + "\",\n" +
+                "   \"sha256sum\": \"" + version.getSha256sum() + "\",\n" +
+                "   \"sha512sum\": \"" + version.getSha512sum() + "\",\n" +
+                "   \"tags\": [\"stable\"]\n" +
+                "}");
+        }
     }
 
     @Test
-    void testMultiPlatformRelease() throws SdkmanException {
+    void testExpiredToken() throws IOException, SdkmanException {
         // given:
+        stubFor(post(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT))
+            .willReturn(okJson("{\"token\":\"" + TOKEN + "\"}")));
         stubFor(post(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT))
-            .willReturn(okJson("{\"status\": 201, \"message\":\"success\"}")));
+            .willReturn(unauthorized()));
+
+        Map<String, Version> versions = new LinkedHashMap<>();
+        Version version = createVersionFor("1.0.0");
+        versions.put(version.getPlatform(), version);
 
         ReleaseSdkmanCommand command = ReleaseSdkmanCommand
             .builder(JReleaserContext.empty().asImmutable())
             .apiHost(api.baseUrl())
-            .consumerKey("CONSUMER_KEY")
-            .consumerToken("CONSUMER_TOKEN")
-            .candidate("jreleaser")
-            .version("1.0.0")
-            .platform("MAC_OSX", "https://host/jreleaser-1.0.0-mac.zip")
-            .platform("WINDOWS_64", "https://host/jreleaser-1.0.0-win.zip")
-            .platform("LINUX_64", "https://host/jreleaser-1.0.0-linux.zip")
+            .username("USERNAME")
+            .password("PASSWORD")
+            .versions(versions)
             .connectTimeout(20)
             .readTimeout(60)
             .dryrun(false)
             .build();
 
         // when:
-        command.execute();
+        Assertions.assertThrows(SdkmanException.class, command::execute);
 
         // then:
-        Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
-            "   \"candidate\": \"jreleaser\",\n" +
-            "   \"version\": \"1.0.0\",\n" +
-            "   \"platform\": \"MAC_OSX\",\n" +
-            "   \"url\": \"https://host/jreleaser-1.0.0-mac.zip\"\n" +
-            "}");
-        Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
-            "   \"candidate\": \"jreleaser\",\n" +
-            "   \"version\": \"1.0.0\",\n" +
-            "   \"platform\": \"WINDOWS_64\",\n" +
-            "   \"url\": \"https://host/jreleaser-1.0.0-win.zip\"\n" +
-            "}");
-        Stubs.verifyPost(ApiEndpoints.VERSIONS_ENDPOINT, "{\n" +
-            "   \"candidate\": \"jreleaser\",\n" +
-            "   \"version\": \"1.0.0\",\n" +
-            "   \"platform\": \"LINUX_64\",\n" +
-            "   \"url\": \"https://host/jreleaser-1.0.0-linux.zip\"\n" +
-            "}");
+        verify(2, postRequestedFor(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT)));
+        verify(2, postRequestedFor(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT)));
     }
 
-    @Test
-    void testError() {
-        // given:
-        stubFor(post(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT))
-            .willReturn(aResponse().withStatus(500)));
+    private static Version createVersionFor(String versionNumber) throws IOException {
+        return createVersionFor(versionNumber, UNIVERSAL);
+    }
 
-        ReleaseSdkmanCommand command = ReleaseSdkmanCommand
-            .builder(JReleaserContext.empty().asImmutable())
-            .apiHost(api.baseUrl())
-            .consumerKey("CONSUMER_KEY")
-            .consumerToken("CONSUMER_TOKEN")
-            .candidate("jreleaser")
-            .version("1.0.0")
-            .url("https://host/jreleaser-1.0.0.zip")
-            .build();
+    private static Version createVersionFor(String versionNumber, String platform) throws IOException {
+        String url = "https://host/jreleaser-" + versionNumber + (UNIVERSAL.equals(platform) ? "" : "-" + platform) + ".zip";
+        String sha256 = ChecksumUtils.checksum(Algorithm.SHA_256, url.getBytes());
+        String sha512 = ChecksumUtils.checksum(Algorithm.SHA_512, url.getBytes());
 
-        // expected:
-        assertThrows(SdkmanException.class, command::execute);
+        return Version.of(
+            CANDIDATE,
+            versionNumber,
+            platform,
+            url,
+            sha256,
+            sha512,
+            CollectionUtils.setOf(STABLE)
+        );
     }
 }

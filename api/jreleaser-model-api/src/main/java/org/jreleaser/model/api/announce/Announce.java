@@ -31,6 +31,7 @@ public interface Announce extends Domain, Activatable {
 
     BlueskyAnnouncer getBluesky();
 
+    @Deprecated
     DiscordAnnouncer getDiscord();
 
     DiscourseAnnouncer getDiscourse();
@@ -38,8 +39,10 @@ public interface Announce extends Domain, Activatable {
     @Deprecated
     DiscussionsAnnouncer getDiscussions();
 
+    @Deprecated
     GitterAnnouncer getGitter();
 
+    @Deprecated
     GoogleChatAnnouncer getGoogleChat();
 
     LinkedinAnnouncer getLinkedInAnnouncer();
@@ -51,20 +54,24 @@ public interface Announce extends Domain, Activatable {
 
     MastodonAnnouncer getMastodon();
 
+    @Deprecated
     MattermostAnnouncer getMattermost();
 
     RedditAnnouncer getReddit();
 
     OpenCollectiveAnnouncer getOpenCollective();
 
+    @Deprecated
     SdkmanAnnouncer getSdkman();
 
     SlackAnnouncer getSlack();
 
+    @Deprecated
     TeamsAnnouncer getTeams();
 
     TelegramAnnouncer getTelegram();
 
+    @Deprecated
     TwitterAnnouncer getTwitter();
 
     Map<String, ? extends HttpAnnouncer> getHttp();

@@ -32,8 +32,8 @@ import java.util.stream.Collectors;
 
 import static java.util.stream.Collectors.groupingBy;
 import static org.jreleaser.model.Constants.MAGIC_SET;
-import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_CONSUMER_KEY;
-import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_CONSUMER_TOKEN;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_PASSWORD;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.SDKMAN_USERNAME;
 import static org.jreleaser.model.internal.validation.common.ExtraPropertiesValidator.mergeExtraProperties;
 import static org.jreleaser.model.internal.validation.common.Validator.checkProperty;
 import static org.jreleaser.model.internal.validation.common.Validator.resolveActivatable;
@@ -111,31 +111,31 @@ public final class SdkmanPackagerValidator {
             }
         }
 
-        if (isBlank(packager.getConsumerKey())) {
-            packager.setConsumerKey(parentPackager.getConsumerKey());
+        if (isBlank(packager.getUsername())) {
+            packager.setUsername(parentPackager.getUsername());
         }
-        if (isBlank(packager.getConsumerToken())) {
-            packager.setConsumerToken(parentPackager.getConsumerToken());
+        if (isBlank(packager.getPassword())) {
+            packager.setPassword(parentPackager.getPassword());
         }
 
         String baseKey = "distributions." + distribution.getName();
-        packager.setConsumerKey(
+        packager.setUsername(
             checkProperty(context,
                 listOf(
-                    baseKey + ".sdkman.consumer.key",
-                    SDKMAN_CONSUMER_KEY),
-                baseKey + ".sdkman.consumerKey",
-                packager.getConsumerKey(),
+                    baseKey + ".sdkman.username",
+                    SDKMAN_USERNAME),
+                baseKey + ".sdkman.username",
+                packager.getUsername(),
                 errors,
                 context.isDryrun()));
 
-        packager.setConsumerToken(
+        packager.setPassword(
             checkProperty(context,
                 listOf(
-                    baseKey + ".sdkman.consumer.token",
-                    SDKMAN_CONSUMER_TOKEN),
-                baseKey + ".sdkman.consumerToken",
-                packager.getConsumerToken(),
+                    baseKey + ".sdkman.password",
+                    SDKMAN_PASSWORD),
+                baseKey + ".sdkman.password",
+                packager.getPassword(),
                 errors,
                 context.isDryrun()));
 

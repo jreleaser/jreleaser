@@ -381,10 +381,14 @@ public final class Announce extends AbstractActivatable<Announce> implements Dom
         this.openCollective.merge(openCollective);
     }
 
+    @Deprecated
+    @JsonPropertyDescription("announce.sdkman is deprecated since 1.28.0 and will be removed in 2.0.0")
     public SdkmanAnnouncer getSdkman() {
         return sdkman;
     }
 
+    @Deprecated
+    @JsonPropertyDescription("announce.sdkman is deprecated since 1.28.0 and will be removed in 2.0.0")
     public void setSdkman(SdkmanAnnouncer sdkman) {
         this.sdkman.merge(sdkman);
     }
@@ -556,8 +560,6 @@ public final class Announce extends AbstractActivatable<Announce> implements Dom
                 return (A) getReddit();
             case org.jreleaser.model.api.announce.OpenCollectiveAnnouncer.TYPE:
                 return (A) getOpenCollective();
-            case org.jreleaser.model.api.announce.SdkmanAnnouncer.TYPE:
-                return (A) getSdkman();
             case org.jreleaser.model.api.announce.SlackAnnouncer.TYPE:
                 return (A) getSlack();
             case org.jreleaser.model.api.announce.TeamsAnnouncer.TYPE:

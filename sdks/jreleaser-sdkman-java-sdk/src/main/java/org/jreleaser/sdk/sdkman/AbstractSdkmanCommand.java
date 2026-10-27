@@ -20,6 +20,7 @@ package org.jreleaser.sdk.sdkman;
 import org.jreleaser.model.api.JReleaserContext;
 
 import static java.util.Objects.requireNonNull;
+import static org.jreleaser.util.StringUtils.isNotBlank;
 import static org.jreleaser.util.StringUtils.requireNonBlank;
 
 /**
@@ -28,22 +29,16 @@ import static org.jreleaser.util.StringUtils.requireNonBlank;
  */
 abstract class AbstractSdkmanCommand implements SdkmanCommand {
     protected final boolean dryrun;
-    protected final String candidate;
-    protected final String version;
     protected final Sdkman sdkman;
 
     protected AbstractSdkmanCommand(JReleaserContext context,
                                     String apiHost,
                                     int connectTimeout,
                                     int readTimeout,
-                                    String consumerKey,
-                                    String consumerToken,
-                                    String candidate,
-                                    String version,
+                                    String username,
+                                    String password,
                                     boolean dryrun) {
-        this.sdkman = new Sdkman(context, apiHost, connectTimeout, readTimeout, consumerKey, consumerToken, dryrun);
-        this.candidate = candidate;
-        this.version = version;
+        this.sdkman = new Sdkman(context, apiHost, connectTimeout, readTimeout, username, password, dryrun);
         this.dryrun = dryrun;
     }
 
@@ -51,11 +46,9 @@ abstract class AbstractSdkmanCommand implements SdkmanCommand {
         protected final JReleaserContext context;
         protected boolean dryrun;
         protected boolean skipAnnounce;
-        protected String consumerKey;
-        protected String consumerToken;
-        protected String candidate;
-        protected String version;
-        protected String apiHost = "https://vendors.sdkman.io";
+        protected String username;
+        protected String password;
+        protected String apiHost;// = "https://vendors.sdkman.io";
         protected int connectTimeout = 20;
         protected int readTimeout = 60;
 
@@ -79,34 +72,18 @@ abstract class AbstractSdkmanCommand implements SdkmanCommand {
         }
 
         /**
-         * The SDK consumer key
+         * The SDK consumer key or vendor email
          */
-        public S consumerKey(String consumerKey) {
-            this.consumerKey = requireNonBlank(consumerKey, "'consumerKey' must not be blank").trim();
+        public S username(String username) {
+            this.username = requireNonBlank(username, "'username' must not be blank").trim();
             return self();
         }
 
         /**
-         * The SDK consumer token
+         * The SDK consumer token or vendor password
          */
-        public S consumerToken(String consumerToken) {
-            this.consumerToken = requireNonBlank(consumerToken, "'consumerToken' must not be blank").trim();
-            return self();
-        }
-
-        /**
-         * candidate identifier
-         */
-        public S candidate(String candidate) {
-            this.candidate = requireNonBlank(candidate, "'candidate' must not be blank").trim();
-            return self();
-        }
-
-        /**
-         * candidate version
-         */
-        public S version(String version) {
-            this.version = requireNonBlank(version, "'version' must not be blank").trim();
+        public S password(String password) {
+            this.password = requireNonBlank(password, "'password' must not be blank").trim();
             return self();
         }
 
@@ -126,6 +103,10 @@ abstract class AbstractSdkmanCommand implements SdkmanCommand {
         public S readTimeout(int readTimeout) {
             this.readTimeout = readTimeout;
             return self();
+        }
+
+        protected String apiHost() {
+            return isNotBlank(apiHost) ? apiHost : "https://state.sdkman.io";
         }
     }
 }
