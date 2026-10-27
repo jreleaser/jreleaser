@@ -22,15 +22,16 @@ import org.jreleaser.bundle.RB;
 import org.jreleaser.model.JReleaserVersion;
 import org.jreleaser.model.api.JReleaserContext;
 import org.jreleaser.sdk.commons.ClientUtils;
-import org.jreleaser.sdk.sdkman.api.Announce;
-import org.jreleaser.sdk.sdkman.api.Candidate;
-import org.jreleaser.sdk.sdkman.api.Release;
-import org.jreleaser.sdk.sdkman.api.SdkmanAPI;
+import org.jreleaser.sdk.sdkman.api.SdkmanStateAPI;
+import org.jreleaser.sdk.sdkman.api.Token;
+import org.jreleaser.sdk.sdkman.api.Vendor;
+import org.jreleaser.sdk.sdkman.api.Version;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.Callable;
 
 import static java.util.Objects.requireNonNull;
+import static org.jreleaser.util.StringUtils.isNotBlank;
 import static org.jreleaser.util.StringUtils.requireNonBlank;
 
 /**
@@ -38,162 +39,130 @@ import static org.jreleaser.util.StringUtils.requireNonBlank;
  * @since 0.1.0
  */
 public class Sdkman {
-    private static final String KEY_UNIVERSAL = "UNIVERSAL";
-
     private final JReleaserContext context;
-    private final SdkmanAPI api;
+    private final String apiHost;
+    private final String username;
+    private final String password;
+    private final int connectTimeout;
+    private final int readTimeout;
     private final boolean dryrun;
+    private SdkmanStateAPI api;
 
     public Sdkman(JReleaserContext context,
                   String apiHost,
                   int connectTimeout,
                   int readTimeout,
-                  String consumerKey,
-                  String consumerToken,
+                  String username,
+                  String password,
                   boolean dryrun) {
-        requireNonNull(context, "'context' must not be null");
-        requireNonBlank(apiHost, "'apiHost' must not be blank");
-        requireNonBlank(consumerKey, "'consumerKey' must not be blank");
-        requireNonBlank(consumerToken, "'consumerToken' must not be blank");
+        this.context = requireNonNull(context, "'context' must not be null");
+        this.apiHost = requireNonBlank(apiHost, "'apiHost' must not be blank");
+        this.username = requireNonBlank(username, "'username' must not be blank");
+        this.password = requireNonBlank(password, "'password' must not be blank");
 
-        this.context = context;
         this.dryrun = dryrun;
-        this.api = ClientUtils.builder(context, connectTimeout, readTimeout)
-            .encoder(new JacksonEncoder())
-            .requestInterceptor(template -> {
-                template.header("User-Agent", "JReleaser/" + JReleaserVersion.getPlainVersion());
-                template.header("Consumer-Key", consumerKey);
-                template.header("Consumer-Token", consumerToken);
-                template.header("Content-Type", "application/json");
-                template.header("Accept", "application/json");
-            })
-            .errorDecoder((methodKey, response) -> new IllegalStateException("Server returned error " + response.reason()))
-            .target(SdkmanAPI.class, apiHost);
+        this.connectTimeout = connectTimeout;
+        this.readTimeout = readTimeout;
 
+        this.api = createStateAPI(context, apiHost, connectTimeout, readTimeout, null);
         this.context.getLogger().debug(RB.$("workflow.dryrun"), dryrun);
     }
 
-    public void announce(String candidate,
-                         String version) throws SdkmanException {
-        announce(candidate, version, null, null);
+    private static SdkmanStateAPI createStateAPI(JReleaserContext context, String apiHost, int connectTimeout, int readTimeout, String token) {
+        return ClientUtils.builder(context, connectTimeout, readTimeout)
+            .encoder(new JacksonEncoder())
+            .requestInterceptor(template -> {
+                template.header("User-Agent", "JReleaser/" + JReleaserVersion.getPlainVersion());
+                template.header("Content-Type", "application/json");
+                template.header("Accept", "application/json");
+                if (isNotBlank(token)) {
+                    template.header("Authorization", "Bearer " + token);
+                }
+            })
+            .errorDecoder((methodKey, response) -> new RestAPIException(response.request(), response.status(), response.reason(), response.headers()))
+            .target(SdkmanStateAPI.class, apiHost);
     }
 
-    public void announce(String candidate,
-                         String version,
-                         String hashtag,
-                         String releaseNotesUrl) throws SdkmanException {
-        Announce payload = Announce.of(candidate, version, hashtag, releaseNotesUrl);
-        context.getLogger().debug("sdkman.announce: " + payload);
-        wrap(() -> api.announce(payload));
-    }
-
-    public void setDefault(String candidate,
-                           String version) throws SdkmanException {
-        Candidate payload = Candidate.of(candidate, version);
-        context.getLogger().debug("sdkman.default: " + payload);
-        wrap(() -> api.setDefault(payload));
-    }
-
-    public void release(String candidate,
-                        String version,
-                        String url) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(KEY_UNIVERSAL, url);
-        release(candidate, version, platforms);
-    }
-
-    public void release(String candidate,
-                        String version,
-                        String platform,
-                        String url) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(platform, url);
-        release(candidate, version, platforms);
-    }
-
-    public void release(String candidate,
-                        String version,
-                        Map<String, String> platforms) throws SdkmanException {
-        for (Map.Entry<String, String> entry : platforms.entrySet()) {
-            Release payload = Release.of(candidate, version, entry.getKey(), entry.getValue());
-            context.getLogger().debug("sdkman.release: " + payload);
-            wrap(() -> api.release(payload));
+    public void login() throws SdkmanException {
+        try {
+            Vendor payload = Vendor.of(username, password);
+            context.getLogger().debug("sdkman.login");
+            Token token = wrap(() -> api.login(payload));
+            this.api = createStateAPI(context, apiHost, connectTimeout, readTimeout, token.getToken());
+        } catch (RestAPIException e) {
+            throw new SdkmanException(RB.$("sdk.operation.failed", "Sdkman"), e);
         }
     }
 
-    public void majorRelease(String candidate,
-                             String version,
-                             String url,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(KEY_UNIVERSAL, url);
-        majorRelease(candidate, version, platforms, hashtag, releaseNotesUrl, skipAnnounce);
+    public void release(Map<String, Version> versions) throws SdkmanException {
+        int unauthorized = 0;
+
+        if (!dryrun) {
+            login();
+        }
+
+        for (Map.Entry<String, Version> entry : versions.entrySet()) {
+            Version payload = Version.of(
+                entry.getValue().getCandidate(),
+                entry.getValue().getVersion(),
+                entry.getValue().getPlatform(),
+                entry.getValue().getUrl(),
+                entry.getValue().getSha256sum(),
+                entry.getValue().getSha512sum(),
+                entry.getValue().getTags());
+
+            if (dryrun) {
+                context.getLogger().info("sdkman.release: " + payload);
+                continue;
+            }
+
+            RestAPIException latestException = null;
+
+            try {
+                context.getLogger().debug("sdkman.release: " + payload);
+                wrap(() -> api.release(payload));
+            } catch (RestAPIException e) {
+                unauthorized++;
+            }
+
+            if (unauthorized < 2) {
+                login();
+            }
+            try {
+                context.getLogger().debug("sdkman.release: " + payload);
+                wrap(() -> api.release(payload));
+            } catch (RestAPIException e) {
+                unauthorized++;
+                latestException = e;
+            }
+
+            if (unauthorized >= 2) {
+                throw new SdkmanException(RB.$("sdk.operation.failed", "Sdkman"), latestException);
+            }
+        }
     }
 
-    public void majorRelease(String candidate,
-                             String version,
-                             String platform,
-                             String url,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(platform, url);
-        majorRelease(candidate, version, platforms, hashtag, releaseNotesUrl, skipAnnounce);
-    }
-
-    public void majorRelease(String candidate,
-                             String version,
-                             Map<String, String> platforms,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        release(candidate, version, platforms);
-        if (!skipAnnounce) announce(candidate, version, hashtag, releaseNotesUrl);
-        setDefault(candidate, version);
-    }
-
-    public void minorRelease(String candidate,
-                             String version,
-                             String url,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(KEY_UNIVERSAL, url);
-        minorRelease(candidate, version, platforms, hashtag, releaseNotesUrl, skipAnnounce);
-    }
-
-    public void minorRelease(String candidate,
-                             String version,
-                             String platform,
-                             String url,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        Map<String, String> platforms = new LinkedHashMap<>();
-        platforms.put(platform, url);
-        minorRelease(candidate, version, platforms, hashtag, releaseNotesUrl, skipAnnounce);
-    }
-
-    public void minorRelease(String candidate,
-                             String version,
-                             Map<String, String> platforms,
-                             String hashtag,
-                             String releaseNotesUrl,
-                             boolean skipAnnounce) throws SdkmanException {
-        release(candidate, version, platforms);
-        if (!skipAnnounce) announce(candidate, version, hashtag, releaseNotesUrl);
-    }
-
-    private void wrap(Runnable runnable) throws SdkmanException {
+    private void wrap(Runnable runnable) throws RestAPIException, SdkmanException {
         try {
             if (!dryrun) runnable.run();
-        } catch (RuntimeException e) {
+        } catch (RestAPIException e) {
+            throw e;
+        } catch (Exception e) {
             context.getLogger().trace(e);
             throw new SdkmanException(RB.$("sdk.operation.failed", "Sdkman"), e);
         }
+    }
+
+    private <T> T wrap(Callable<T> callable) throws RestAPIException, SdkmanException {
+        try {
+            if (!dryrun) return callable.call();
+        } catch (RestAPIException e) {
+            throw e;
+        } catch (Exception e) {
+            context.getLogger().trace(e);
+            throw new SdkmanException(RB.$("sdk.operation.failed", "Sdkman"), e);
+        }
+
+        return null;
     }
 }

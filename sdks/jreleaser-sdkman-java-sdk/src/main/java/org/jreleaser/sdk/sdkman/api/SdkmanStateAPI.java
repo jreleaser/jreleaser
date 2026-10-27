@@ -15,24 +15,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.jreleaser.sdk.sdkman;
+package org.jreleaser.sdk.sdkman.api;
 
-import org.jreleaser.model.spi.announce.AnnouncerBuilderFactory;
-import org.kordamp.jipsy.annotations.ServiceProviderFor;
+import feign.RequestLine;
 
 /**
  * @author Andres Almiray
- * @since 0.1.0
+ * @since 1.28.0
  */
-@ServiceProviderFor(AnnouncerBuilderFactory.class)
-public class SdkmanAnnouncerBuilderFactory implements AnnouncerBuilderFactory<SdkmanAnnouncer, SdkmanAnnouncerBuilder> {
-    @Override
-    public String getName() {
-        return org.jreleaser.model.api.announce.SdkmanAnnouncer.TYPE;
-    }
+@org.jreleaser.infra.nativeimage.annotations.ProxyConfig
+public interface SdkmanStateAPI {
+    @RequestLine("POST /login")
+    Token login(Vendor vendor);
 
-    @Override
-    public SdkmanAnnouncerBuilder getBuilder() {
-        return new SdkmanAnnouncerBuilder();
-    }
+    @RequestLine("POST /versions")
+    void release(Version version);
 }

@@ -131,7 +131,6 @@ public final class AnnouncersValidator {
                 announce.getMattermost().isEnabled() ||
                 announce.getOpenCollective().isEnabled() ||
                 announce.getReddit().isEnabled() ||
-                announce.getSdkman().isEnabled() ||
                 announce.getSlack().isEnabled() ||
                 announce.getTeams().isEnabled() ||
                 announce.getTelegram().isEnabled() ||

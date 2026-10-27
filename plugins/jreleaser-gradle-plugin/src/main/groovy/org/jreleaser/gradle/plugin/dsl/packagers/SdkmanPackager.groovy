@@ -28,9 +28,15 @@ import org.jreleaser.model.Sdkman
  */
 @CompileStatic
 interface SdkmanPackager extends Packager {
+    @Deprecated
     Property<String> getConsumerKey()
 
+    @Deprecated
     Property<String> getConsumerToken()
+
+    Property<String> getUsername()
+
+    Property<String> getPassword()
 
     Property<String> getCandidate()
 

@@ -27,10 +27,15 @@ import org.jreleaser.model.Sdkman
  * @since 0.1.0
  */
 @CompileStatic
+@Deprecated
 interface SdkmanAnnouncer extends Announcer {
     Property<String> getConsumerKey()
 
     Property<String> getConsumerToken()
+
+    Property<String> getUsername()
+
+    Property<String> getPassword()
 
     Property<String> getCandidate()
 

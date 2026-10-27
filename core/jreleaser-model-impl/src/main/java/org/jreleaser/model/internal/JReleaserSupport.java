@@ -59,7 +59,6 @@ public final class JReleaserSupport {
         set.add(org.jreleaser.model.api.announce.MattermostAnnouncer.TYPE);
         set.add(org.jreleaser.model.api.announce.OpenCollectiveAnnouncer.TYPE);
         set.add(org.jreleaser.model.api.announce.RedditAnnouncer.TYPE);
-        set.add(org.jreleaser.model.api.announce.SdkmanAnnouncer.TYPE);
         set.add(org.jreleaser.model.api.announce.SlackAnnouncer.TYPE);
         set.add(org.jreleaser.model.api.announce.TeamsAnnouncer.TYPE);
         set.add(org.jreleaser.model.api.announce.TelegramAnnouncer.TYPE);

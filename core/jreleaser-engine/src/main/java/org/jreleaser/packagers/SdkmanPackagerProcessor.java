@@ -18,30 +18,50 @@
 package org.jreleaser.packagers;
 
 import org.jreleaser.bundle.RB;
+import org.jreleaser.engine.checksum.Checksum;
 import org.jreleaser.model.Sdkman;
 import org.jreleaser.model.internal.JReleaserContext;
+import org.jreleaser.model.internal.common.Artifact;
 import org.jreleaser.model.internal.distributions.Distribution;
 import org.jreleaser.model.internal.packagers.SdkmanPackager;
-import org.jreleaser.model.internal.util.SdkmanHelper;
+import org.jreleaser.model.internal.util.Artifacts;
 import org.jreleaser.model.spi.packagers.PackagerProcessingException;
 import org.jreleaser.mustache.TemplateContext;
-import org.jreleaser.sdk.sdkman.MajorReleaseSdkmanCommand;
-import org.jreleaser.sdk.sdkman.MinorReleaseSdkmanCommand;
+import org.jreleaser.sdk.sdkman.ReleaseSdkmanCommand;
 import org.jreleaser.sdk.sdkman.SdkmanException;
+import org.jreleaser.sdk.sdkman.api.Version;
+import org.jreleaser.util.Algorithm;
+import org.jreleaser.util.PlatformUtils;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.jreleaser.model.Constants.KEY_SDKMAN_CANDIDATE;
-import static org.jreleaser.model.Constants.KEY_SDKMAN_RELEASE_NOTES_URL;
-import static org.jreleaser.mustache.Templates.resolveTemplate;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_LINUX_ARM32HF;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_LINUX_ARM64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_LINUX_X32;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_LINUX_X64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_MAC_ARM64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_MAC_X64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_UNIVERSAL;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.PLATFORM_WINDOWS_X64;
+import static org.jreleaser.model.api.packagers.SdkmanPackager.SKIP_SDKMAN;
+import static org.jreleaser.util.FileType.ZIP;
+import static org.jreleaser.util.StringUtils.isBlank;
 import static org.jreleaser.util.StringUtils.isNotBlank;
+import static org.jreleaser.util.StringUtils.isTrue;
 
 /**
  * @author Andres Almiray
  * @since 0.6.0
  */
 public class SdkmanPackagerProcessor extends AbstractPackagerProcessor<SdkmanPackager> {
+    public static final String LATEST = "latest";
+    public static final String STABLE = "stable";
+
     public SdkmanPackagerProcessor(JReleaserContext context) {
         super(context);
     }
@@ -65,55 +85,121 @@ public class SdkmanPackagerProcessor extends AbstractPackagerProcessor<SdkmanPac
 
         SdkmanPackager sdkman = distribution.getSdkman();
 
-        Map<String, String> platforms = new LinkedHashMap<>();
+        Map<String, org.jreleaser.model.api.packagers.SdkmanPackager.Version> versions = new LinkedHashMap<>();
         // collect artifacts by supported SDKMAN! platform
-        SdkmanHelper.collectArtifacts(context, distribution, platforms);
+        collectArtifacts(context, distribution, versions);
 
         try {
             String candidate = isNotBlank(sdkman.getCandidate()) ? sdkman.getCandidate().trim() : context.getModel().getProject().getName();
-            String releaseNotesUrl = resolveTemplate(context.getLogger(), sdkman.getReleaseNotesUrl(), props);
 
-            if (sdkman.getCommand() == Sdkman.Command.MAJOR) {
-                context.getLogger().info(RB.$("sdkman.publish.major"), candidate);
-                MajorReleaseSdkmanCommand.builder(context.asImmutable())
-                    .connectTimeout(sdkman.getConnectTimeout())
-                    .readTimeout(sdkman.getReadTimeout())
-                    .consumerKey(context.isDryrun() ? "**UNDEFINED**" : sdkman.getConsumerKey())
-                    .consumerToken(context.isDryrun() ? "**UNDEFINED**" : sdkman.getConsumerToken())
-                    .candidate(candidate)
-                    .version(context.getModel().getProject().getVersion())
-                    .platforms(platforms)
-                    .releaseNotesUrl(releaseNotesUrl)
-                    .dryrun(context.isDryrun())
-                    .skipAnnounce(false)
-                    .build()
-                    .execute();
-            } else if (sdkman.getCommand() == Sdkman.Command.MINOR) {
-                context.getLogger().info(RB.$("sdkman.publish.minor"), candidate);
-                MinorReleaseSdkmanCommand.builder(context.asImmutable())
-                    .connectTimeout(sdkman.getConnectTimeout())
-                    .readTimeout(sdkman.getReadTimeout())
-                    .consumerKey(context.isDryrun() ? "**UNDEFINED**" : sdkman.getConsumerKey())
-                    .consumerToken(context.isDryrun() ? "**UNDEFINED**" : sdkman.getConsumerToken())
-                    .candidate(candidate)
-                    .version(context.getModel().getProject().getVersion())
-                    .platforms(platforms)
-                    .releaseNotesUrl(releaseNotesUrl)
-                    .dryrun(context.isDryrun())
-                    .skipAnnounce(false)
-                    .build()
-                    .execute();
-            }
-
-            sdkman.setPublished(true);
+            context.getLogger().info(RB.$("sdkman.publish"), candidate);
+            ReleaseSdkmanCommand.builder(context.asImmutable())
+                .connectTimeout(sdkman.getConnectTimeout())
+                .readTimeout(sdkman.getReadTimeout())
+                .username(context.isDryrun() ? "**UNDEFINED**" : sdkman.getUsername())
+                .password(context.isDryrun() ? "**UNDEFINED**" : sdkman.getPassword())
+                .versions(convert(versions))
+                .dryrun(context.isDryrun())
+                .build()
+                .execute();
         } catch (SdkmanException e) {
             throw new PackagerProcessingException(e);
         }
     }
 
+    private Map<String, Version> convert(Map<String, org.jreleaser.model.api.packagers.SdkmanPackager.Version> versions) {
+        return versions.entrySet().stream()
+            .collect(Collectors.toMap(
+                Map.Entry::getKey,
+                e -> Version.of(
+                    e.getValue().getCandidate(),
+                    e.getValue().getVersion(),
+                    e.getValue().getPlatform(),
+                    e.getValue().getUrl(),
+                    e.getValue().getSha256sum(),
+                    e.getValue().getSha512sum(),
+                    e.getValue().getTags()
+                )));
+    }
+
     @Override
     protected void fillPackagerProperties(TemplateContext props, Distribution distribution) {
         props.set(KEY_SDKMAN_CANDIDATE, packager.getCandidate());
-        props.set(KEY_SDKMAN_RELEASE_NOTES_URL, resolveTemplate(context.getLogger(), packager.getReleaseNotesUrl(), props));
+    }
+
+    private void collectArtifacts(JReleaserContext context, Distribution distribution, Map<String, org.jreleaser.model.api.packagers.SdkmanPackager.Version> versions) {
+        for (Artifact artifact : distribution.getArtifacts()) {
+            if (!artifact.isActiveAndSelected()) continue;
+            // only zips are supported
+            if (!artifact.getPath().endsWith(ZIP.extension())) {
+                context.getLogger().debug(RB.$("sdkman.no.artifacts.match"),
+                    artifact.getEffectivePath(context, distribution).getFileName());
+                continue;
+            }
+
+            if (isTrue(artifact.getExtraProperties().get(SKIP_SDKMAN))) {
+                context.getLogger().debug(RB.$("sdkman.artifact.explicit.skip"),
+                    artifact.getEffectivePath(context, distribution).getFileName());
+                continue;
+            }
+
+            if (artifact.isOptional(context) && !artifact.resolvedPathExists()) {
+                context.getLogger().debug(RB.$("sdkman.artifact.optional"),
+                    artifact.getEffectivePath(context, distribution).getFileName());
+                continue;
+            }
+
+            String platform = mapPlatform(artifact.getPlatform());
+            if (isBlank(platform)) {
+                context.getLogger().warn(RB.$("sdkman.platform.unsupported"), artifact.getPlatform());
+                continue;
+            }
+
+            String url = artifactUrl(context, distribution, artifact);
+            if (versions.containsKey(platform)) {
+                context.getLogger().warn(RB.$("sdkman.platform.replacement"), platform, url, versions.get(platform));
+            }
+
+            Set<String> tags = new LinkedHashSet<>();
+            if (context.getModel().getRelease().getReleaser().isPrerelease()) {
+                tags.add(LATEST);
+                tags.add(STABLE);
+            } else if (Sdkman.Command.MAJOR.equals(packager.getCommand())) {
+                tags.add(STABLE);
+            }
+
+            versions.put(platform, org.jreleaser.model.api.packagers.SdkmanPackager.Version.of(
+                packager.getCandidate(),
+                context.getModel().getProject().getResolvedVersion(),
+                platform,
+                url,
+                Checksum.readHash(context, Algorithm.SHA_256, artifact),
+                Checksum.readHash(context, Algorithm.SHA_512, artifact),
+                tags
+            ));
+        }
+    }
+
+    private static String mapPlatform(String platform) {
+        if (isBlank(platform)) {
+            return PLATFORM_UNIVERSAL;
+        }
+        if (PlatformUtils.isMac(platform) || platform.contains("mac")) {
+            return PlatformUtils.isArm(platform) ? PLATFORM_MAC_ARM64 : PLATFORM_MAC_X64;
+        } else if (PlatformUtils.isWindows(platform)) {
+            return PLATFORM_WINDOWS_X64;
+        } else if (PlatformUtils.isLinux(platform)) {
+            if (PlatformUtils.isIntel32(platform)) return PLATFORM_LINUX_X32;
+            if (PlatformUtils.isIntel64(platform)) return PLATFORM_LINUX_X64;
+            if (PlatformUtils.isArm32(platform)) return PLATFORM_LINUX_ARM32HF;
+            if (PlatformUtils.isArm64(platform)) return PLATFORM_LINUX_ARM64;
+            return PLATFORM_LINUX_X32;
+        }
+
+        return null;
+    }
+
+    private static String artifactUrl(JReleaserContext context, Distribution distribution, Artifact artifact) {
+        return Artifacts.resolveDownloadUrl(context, org.jreleaser.model.api.packagers.SdkmanPackager.TYPE, distribution, artifact);
     }
 }

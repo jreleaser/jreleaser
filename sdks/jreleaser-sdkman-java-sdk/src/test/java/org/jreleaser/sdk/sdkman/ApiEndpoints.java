@@ -18,7 +18,6 @@
 package org.jreleaser.sdk.sdkman;
 
 public class ApiEndpoints {
-    public static final String ANNOUNCE_ENDPOINT = "/announce/struct";
-    public static final String DEFAULT_ENDPOINT = "/candidates/default";
+    public static final String LOGIN_ENDPOINT = "/login";
     public static final String VERSIONS_ENDPOINT = "/versions";
 }

@@ -58,6 +58,7 @@ interface Announce extends Activatable {
 
     RedditAnnouncer getReddit()
 
+    @Deprecated
     SdkmanAnnouncer getSdkman()
 
     SlackAnnouncer getSlack()
@@ -94,6 +95,7 @@ interface Announce extends Activatable {
 
     void http(Action<? super NamedDomainObjectContainer<HttpAnnouncer>> action)
 
+    @Deprecated
     void mail(Action<? super SmtpAnnouncer> action)
 
     void smtp(Action<? super SmtpAnnouncer> action)
@@ -106,6 +108,7 @@ interface Announce extends Activatable {
 
     void reddit(Action<? super RedditAnnouncer> action)
 
+    @Deprecated
     void sdkman(Action<? super SdkmanAnnouncer> action)
 
     void slack(Action<? super SlackAnnouncer> action)

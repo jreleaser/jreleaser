@@ -48,7 +48,7 @@ import static org.jreleaser.util.StringUtils.isFalse;
  */
 public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.api.packagers.SdkmanPackager, SdkmanPackager> implements TimeoutAware {
     private static final Map<org.jreleaser.model.Distribution.DistributionType, Set<String>> SUPPORTED = new LinkedHashMap<>();
-    private static final long serialVersionUID = 3632422575248447545L;
+    private static final long serialVersionUID = -4685036274211300229L;
 
     static {
         Set<String> extensions = setOf(ZIP.extension());
@@ -62,14 +62,17 @@ public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.a
     private String releaseNotesUrl;
     private String consumerKey;
     private String consumerToken;
+    private String username;
+    private String password;
     private int connectTimeout;
     private int readTimeout;
     @JsonIgnore
     private boolean published;
+    private boolean legacy;
 
     @JsonIgnore
     private final org.jreleaser.model.api.packagers.SdkmanPackager immutable = new org.jreleaser.model.api.packagers.SdkmanPackager() {
-        private static final long serialVersionUID = 6417525554199862450L;
+        private static final long serialVersionUID = -7939712486352263414L;
 
         @Override
         public String getCandidate() {
@@ -94,6 +97,16 @@ public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.a
         @Override
         public String getConsumerToken() {
             return consumerToken;
+        }
+
+        @Override
+        public String getUsername() {
+            return username;
+        }
+
+        @Override
+        public String getPassword() {
+            return password;
         }
 
         @Override
@@ -197,8 +210,8 @@ public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.a
         this.candidate = merge(this.candidate, source.candidate);
         this.releaseNotesUrl = merge(this.releaseNotesUrl, source.releaseNotesUrl);
         this.command = merge(this.command, source.command);
-        this.consumerKey = merge(this.consumerKey, source.consumerKey);
-        this.consumerToken = merge(this.consumerToken, source.consumerToken);
+        this.username = merge(this.username, source.username);
+        this.password = merge(this.password, source.password);
         this.connectTimeout = merge(this.connectTimeout, source.connectTimeout);
         this.readTimeout = merge(this.readTimeout, source.readTimeout);
         this.published = merge(this.published, source.published);
@@ -252,6 +265,22 @@ public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.a
         this.consumerToken = consumerToken;
     }
 
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
     @Override
     public Integer getConnectTimeout() {
         return connectTimeout;
@@ -280,15 +309,22 @@ public final class SdkmanPackager extends AbstractPackager<org.jreleaser.model.a
         this.published = published;
     }
 
+    public boolean isLegacy() {
+        return legacy;
+    }
+
+    public void setLegacy(boolean legacy) {
+        this.legacy = legacy;
+    }
+
     @Override
     protected void asMap(boolean full, Map<String, Object> props) {
         props.put("candidate", candidate);
         props.put("command", command);
-        props.put("releaseNotesUrl", releaseNotesUrl);
         props.put("connectTimeout", connectTimeout);
         props.put("readTimeout", readTimeout);
-        props.put("consumerKey", sanitizeSecret(consumerKey));
-        props.put("consumerToken", sanitizeSecret(consumerToken));
+        props.put("username", sanitizeSecret(username));
+        props.put("password", sanitizeSecret(password));
     }
 
     @Override

@@ -38,6 +38,8 @@ import static org.jreleaser.util.StringUtils.isNotBlank
 class SdkmanPackagerImpl extends AbstractPackager implements SdkmanPackager {
     final Property<String> consumerKey
     final Property<String> consumerToken
+    final Property<String> username
+    final Property<String> password
     final Property<String> candidate
     final Property<String> releaseNotesUrl
     final Property<Integer> connectTimeout
@@ -49,6 +51,8 @@ class SdkmanPackagerImpl extends AbstractPackager implements SdkmanPackager {
         super(objects)
         consumerKey = objects.property(String).convention(Providers.<String> notDefined())
         consumerToken = objects.property(String).convention(Providers.<String> notDefined())
+        username = objects.property(String).convention(Providers.<String> notDefined())
+        password = objects.property(String).convention(Providers.<String> notDefined())
         candidate = objects.property(String).convention(Providers.<String> notDefined())
         releaseNotesUrl = objects.property(String).convention(Providers.<String> notDefined())
         connectTimeout = objects.property(Integer).convention(Providers.<Integer> notDefined())
@@ -69,6 +73,8 @@ class SdkmanPackagerImpl extends AbstractPackager implements SdkmanPackager {
         super.isSet() ||
             consumerKey.present ||
             consumerToken.present ||
+            username.present ||
+            password.present ||
             candidate.present ||
             releaseNotesUrl.present ||
             connectTimeout.present ||
@@ -81,6 +87,8 @@ class SdkmanPackagerImpl extends AbstractPackager implements SdkmanPackager {
         fillPackagerProperties(sdkman)
         if (consumerKey.present) sdkman.consumerKey = consumerKey.get()
         if (consumerToken.present) sdkman.consumerToken = consumerToken.get()
+        if (username.present) sdkman.username = username.get()
+        if (password.present) sdkman.password = password.get()
         if (candidate.present) sdkman.candidate = candidate.get()
         if (releaseNotesUrl.present) sdkman.releaseNotesUrl = releaseNotesUrl.get()
         if (command.present) sdkman.command = command.get()
