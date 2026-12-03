@@ -18,24 +18,20 @@
 package org.jreleaser.gradle.plugin.tasks
 
 import groovy.transform.CompileStatic
-import org.gradle.api.DefaultTask
-import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.options.Option
 import org.jreleaser.engine.context.ContextCreator
 import org.jreleaser.gradle.plugin.JReleaserExtension
-import org.jreleaser.gradle.plugin.internal.JReleaserLoggerService
 import org.jreleaser.gradle.plugin.internal.JReleaserProjectConfigurer
-import org.jreleaser.gradle.plugin.internal.JReleaserGradleProjectCapture
 import org.jreleaser.logging.JReleaserLogger
 import org.jreleaser.model.JReleaserVersion
 import org.jreleaser.model.api.JReleaserCommand
 import org.jreleaser.model.internal.JReleaserContext
 import org.jreleaser.model.internal.JReleaserModel
+import org.jreleaser.mustache.Basedir
 import org.jreleaser.util.Env
 import org.jreleaser.util.PlatformUtils
 import org.jreleaser.util.StringUtils
@@ -48,7 +44,6 @@ import static org.jreleaser.model.api.JReleaserContext.Mode.FULL
 import static org.jreleaser.model.internal.JReleaserContext.Configurer
 import static org.jreleaser.util.StringUtils.isBlank
 import static org.jreleaser.util.StringUtils.isNotBlank
-
 /**
  *
  * @author Andres Almiray
@@ -143,13 +138,15 @@ abstract class AbstractJReleaserTask extends AbstractJReleaserDefaultTask {
         logger.info('- outputdir set to {}', outputDirectory.get().asFile.toPath().toAbsolutePath())
         logger.decreaseIndent()
 
+        Path actualBasedir = projectDirectory.get().asFile.toPath()
+        Basedir.set(actualBasedir)
         return ContextCreator.create(
             logger,
             resolveConfigurer(extension.get()),
             mode,
             command,
             createModel(),
-            projectDirectory.get().asFile.toPath(),
+            actualBasedir,
             settings,
             outputDirectory.get().asFile.toPath(),
             yolo.getOrElse(false),

@@ -25,6 +25,7 @@ import org.jreleaser.model.api.JReleaserContext.Mode;
 import org.jreleaser.model.internal.JReleaserContext;
 import org.jreleaser.model.internal.JReleaserModel;
 import org.jreleaser.model.internal.environment.Environment;
+import org.jreleaser.mustache.Basedir;
 import org.jreleaser.util.Env;
 import org.jreleaser.util.PlatformUtils;
 import org.jreleaser.util.StringUtils;
@@ -151,6 +152,7 @@ public abstract class AbstractModelCommand<C extends IO> extends AbstractLogging
             spec.commandLine().usage(parent().getOut());
             throw new HaltExecutionException();
         }
+        Basedir.set(actualBasedir);
     }
 
     private Path resolveSettings() {

@@ -27,6 +27,7 @@ import org.jreleaser.model.JReleaserVersion;
 import org.jreleaser.model.api.JReleaserCommand;
 import org.jreleaser.model.api.JReleaserContext.Mode;
 import org.jreleaser.model.internal.JReleaserContext;
+import org.jreleaser.mustache.Basedir;
 import org.jreleaser.util.Env;
 import org.jreleaser.util.PlatformUtils;
 import org.jreleaser.util.StringUtils;
@@ -162,6 +163,7 @@ abstract class AbstractJReleaserTask extends Task {
     private void resolveBasedir() {
         String resolvedBasedir = Env.resolve(org.jreleaser.model.api.JReleaserContext.BASEDIR, null != basedir ? basedir.getPath() : "");
         actualBasedir = (isNotBlank(resolvedBasedir) ? Paths.get(resolvedBasedir) : actualConfigFile.toAbsolutePath().getParent()).normalize();
+        Basedir.set(actualBasedir);
     }
 
     private Path resolveSettings() {

@@ -33,6 +33,7 @@ import org.jreleaser.model.api.JReleaserCommand;
 import org.jreleaser.model.api.JReleaserContext.Mode;
 import org.jreleaser.model.internal.JReleaserContext;
 import org.jreleaser.model.internal.JReleaserModel;
+import org.jreleaser.mustache.Basedir;
 import org.jreleaser.util.Env;
 import org.jreleaser.util.PlatformUtils;
 import org.jreleaser.util.StringUtils;
@@ -253,15 +254,18 @@ abstract class AbstractJReleaserMojo extends AbstractMojo {
     protected abstract JReleaserCommand getCommand();
 
     private Path resolveBasedir() {
+        Path actualBasedir = null;
         String resolvedBasedir = Env.resolve(org.jreleaser.model.api.JReleaserContext.BASEDIR, "");
         if (isNotBlank(resolvedBasedir)) {
-            return Paths.get(resolvedBasedir.trim());
+            actualBasedir= Paths.get(resolvedBasedir.trim());
         } else if (isNotBlank(multiModuleProjectDirectory)) {
-            return Paths.get(multiModuleProjectDirectory.trim());
+            actualBasedir= Paths.get(multiModuleProjectDirectory.trim());
         } else if (isNotBlank(session.getExecutionRootDirectory())) {
-            return Paths.get(session.getExecutionRootDirectory().trim());
+            actualBasedir= Paths.get(session.getExecutionRootDirectory().trim());
         }
-        return project.getBasedir().toPath();
+        actualBasedir= project.getBasedir().toPath();
+        Basedir.set(actualBasedir);
+        return actualBasedir;
     }
 
     private Path resolveSettings() {

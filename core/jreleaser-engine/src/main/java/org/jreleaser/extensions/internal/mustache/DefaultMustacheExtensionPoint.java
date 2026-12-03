@@ -29,6 +29,7 @@ import org.jreleaser.extensions.api.mustache.MustacheExtensionPoint;
 import org.jreleaser.logging.JReleaserLogger;
 import org.jreleaser.logging.SimpleJReleaserLoggerAdapter;
 import org.jreleaser.model.Constants;
+import org.jreleaser.mustache.Basedir;
 import org.jreleaser.mustache.MustacheUtils;
 import org.jreleaser.mustache.TemplateContext;
 import org.jreleaser.util.Algorithm;
@@ -194,12 +195,14 @@ public final class DefaultMustacheExtensionPoint implements MustacheExtensionPoi
     private static class FileExistsFunction implements Function<Object, Boolean> {
         @Override
         public Boolean apply(Object input) {
-            if (input instanceof Path) {
-                return Files.exists((Path) input);
-            } else if (input instanceof File) {
-                return Files.exists(((File) input).toPath());
-            } else if (input instanceof CharSequence) {
-                return Files.exists(Paths.get(String.valueOf(input).trim()));
+            Path path = resolvePath(input);
+
+            if (null != path && !path.toString().isEmpty()) {
+                if (Basedir.isChild(path)) {
+                    return Files.exists(path);
+                } else {
+                    throw new IllegalStateException(RB.$("ERROR_invalid_path_traversal", input));
+                }
             }
 
             throw new IllegalStateException(RB.$("ERROR_invalid_file_input", input));
@@ -209,16 +212,18 @@ public final class DefaultMustacheExtensionPoint implements MustacheExtensionPoi
     private static class FileReadFunction implements Function<Object, String> {
         @Override
         public String apply(Object input) {
-            try {
-                if (input instanceof Path) {
-                    return new String(Files.readAllBytes((Path) input), UTF_8);
-                } else if (input instanceof File) {
-                    return new String(Files.readAllBytes(((File) input).toPath()), UTF_8);
-                } else if (input instanceof CharSequence) {
-                    return new String(Files.readAllBytes(Paths.get(String.valueOf(input).trim())), UTF_8);
+            Path path = resolvePath(input);
+
+            if (null != path && !path.toString().isEmpty()) {
+                if (Basedir.isChild(path)) {
+                    try {
+                        return new String(Files.readAllBytes(path), UTF_8);
+                    } catch (IOException e) {
+                        throw new IllegalStateException(RB.$("ERROR_unexpected_file_read", input), e);
+                    }
+                } else {
+                    throw new IllegalStateException(RB.$("ERROR_invalid_path_traversal", input));
                 }
-            } catch (IOException e) {
-                throw new IllegalStateException(RB.$("ERROR_unexpected_file_read", input), e);
             }
 
             throw new IllegalStateException(RB.$("ERROR_invalid_file_input", input));
@@ -228,20 +233,35 @@ public final class DefaultMustacheExtensionPoint implements MustacheExtensionPoi
     private static class FileSizeFunction implements ToLongFunction<Object> {
         @Override
         public long applyAsLong(Object input) {
-            try {
-                if (input instanceof Path) {
-                    return Files.size((Path) input);
-                } else if (input instanceof File) {
-                    return Files.size(((File) input).toPath());
-                } else if (input instanceof CharSequence) {
-                    return Files.size(Paths.get(String.valueOf(input).trim()));
+            Path path = resolvePath(input);
+
+            if (null != path && !path.toString().isEmpty()) {
+                if (Basedir.isChild(path)) {
+                    try {
+                        return Files.size(path);
+                    } catch (IOException e) {
+                        throw new IllegalStateException(RB.$("ERROR_unexpected_file_read", input), e);
+                    }
+                } else {
+                    throw new IllegalStateException(RB.$("ERROR_invalid_path_traversal", input));
                 }
-            } catch (IOException e) {
-                throw new IllegalStateException(RB.$("ERROR_unexpected_file_read", input), e);
             }
 
             throw new IllegalStateException(RB.$("ERROR_invalid_file_input", input));
         }
+    }
+
+    private static Path resolvePath(Object input) {
+        Path path = null;
+
+        if (input instanceof Path) {
+            path = (Path) input;
+        } else if (input instanceof File) {
+            path = ((File) input).toPath();
+        } else if (input instanceof CharSequence) {
+            path = Paths.get(String.valueOf(input).trim());
+        }
+        return path;
     }
 
     private static class FileChecksumFunction implements Function<Object, String> {
