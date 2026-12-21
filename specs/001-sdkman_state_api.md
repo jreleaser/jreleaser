@@ -82,7 +82,7 @@ and JReleaser's own check catches a mixed platform shape.
 - `version`
 - `platform`, from the mapping table below
 - `url`, resolved as today
-- `tags`
+- `tags`, omitted when the row has no tag to send
 - whichever checksums JReleaser has computed for that artifact
 
 Before building rows, the announcer loads or computes the configured checksums for each
@@ -96,19 +96,27 @@ distribution. A distribution with no platform-specific artifact is published as 
 prerelease flag decides the tag. If the release is a prerelease (an alpha, beta or RC), every
 row is tagged `latest`, and the default does not move. Otherwise, with `command: MAJOR`,
 every row is tagged `stable`, and the candidate's default moves to it. `latest` is State's
-per-platform pointer to the newest published version (per State code at `faca450f7edb`). A
+per-platform marker for the newest release, independent of `stable` (State spec 022). A
 `MAJOR` final release also tags a row `latest` unless the version that holds `latest` on that
 platform is newer than the one being released. So if `jpx 1.3.1-RC1` holds `latest`, releasing
 `jpx 1.3.0` sends `["stable"]` and `latest` stays on the RC, while releasing `jpx 1.3.1` sends
-`["stable", "latest"]` and the RC loses `latest`. JReleaser reads the current `latest` holder
-from State before writing, through a read route agreed with SDKMAN. A `stable` on
-`UNIVERSAL` or `LINUX_X64` is what moves the default. Tagging every row keeps each platform's
-`stable` lookup in step. Tags go in the `tags` field of each `POST /versions`. JReleaser makes no separate tag call.
+`["stable", "latest"]` and the RC loses `latest`. A `stable` on `UNIVERSAL` or
+`LINUX_X64` is what moves the default. Tagging every row keeps each platform's `stable` lookup
+in step. Tags go in the `tags` field of each `POST /versions`. JReleaser makes no separate tag
+call.
+
+**The current `latest` holder is read before login.** For each platform row of a `MAJOR`
+final release, JReleaser reads the current `latest` holder with
+`GET /versions/{candidate}/tags/latest?platform=<P>` during pre-validation, before login, and
+in a dry run too. A `404` means there is no holder. Any other failure fails the release before
+anything is written. The row takes `latest` unless the holder is newer than the release under
+the project's `versionPattern` (holder compared to release, never the reverse). If the holder
+does not parse under that pattern, or the pattern is `CUSTOM`, the row takes `latest` and
+JReleaser warns, naming the holder.
 
 **`command` decides whether the default moves.** `MAJOR` (the default) tags non-prerelease
-rows `stable`. `MINOR` publishes the rows without `stable`, so the default stays where it is.
-A prerelease is tagged `latest` whatever `command` says. The exact tags for a `MINOR` row are
-agreed with SDKMAN.
+rows `stable`. `MINOR` rows omit `tags` entirely, so neither the default nor `latest` moves.
+A prerelease is tagged `latest` whatever `command` says.
 
 **The SDKMAN announcer publishes and never broadcasts.** `announce.sdkman` keeps its role. If
 no SDKMAN packager is configured, it publishes the project's eligible artifacts as described
@@ -131,8 +139,9 @@ broadcast endpoint, because none exists.
 
 Today an unknown Linux architecture falls back to `LINUX_32`, and every Windows build maps to
 `WINDOWS_64`. Both fallbacks go away. Artifacts on `linux_musl-*` and on OS-only platforms
-(`osx`, `linux`, `windows`), which are published today, are no longer published. An artifact on an unmapped platform is left out with a
-warning naming the artifact and its platform, as an unsupported platform is today. If no
+(`osx`, `linux`, `windows`), which are published today, are no longer published. An artifact
+on an unmapped platform is left out with a warning naming the artifact and its platform, as an
+unsupported platform is today. If no
 artifacts remain, the packager fails, and the announcer warns and skips, as today.
 
 **Errors say what State said.** A failed call reports the HTTP status and State's answer. That
@@ -152,8 +161,9 @@ keys.
 | Call | Auth | Body | Success |
 |---|---|---|---|
 | `POST /validate/versions` | none | as `POST /versions` | `204` |
+| `GET /versions/{candidate}/tags/latest?platform=<P>` | none | - | `200` row, or `404` |
 | `POST /login` | none | `{"email": "<username>", "password": "<password>"}` | `200` `{"token": "<jwt>"}` |
-| `POST /versions` | `Authorization: Bearer <jwt>` | `{"candidate", "version", "platform", "url", "tags", "md5sum"?, "sha256sum"?, "sha512sum"?}` | `204` |
+| `POST /versions` | `Authorization: Bearer <jwt>` | `{"candidate", "version", "platform", "url", "tags"?, "md5sum"?, "sha256sum"?, "sha512sum"?}` | `204` |
 
 Every request carries `User-Agent: JReleaser/<version>`, `Content-Type: application/json` and
 `Accept: application/json`.
@@ -166,7 +176,7 @@ Example row for a final release:
   "version": "1.28.0",
   "platform": "LINUX_X64",
   "url": "https://github.com/jreleaser/jreleaser/releases/download/v1.28.0/jreleaser-1.28.0-linux-x86_64.zip",
-  "tags": ["stable"],
+  "tags": ["stable", "latest"],
   "sha256sum": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 }
 ```
@@ -176,6 +186,7 @@ Answers JReleaser handles:
 | Status | From | Handling |
 |---|---|---|
 | `400` with `failures` | validate, versions | Fail; list every `field`/`message` |
+| `404` | latest read | No holder; the row takes `latest` |
 | `401`, no body | login | Fail as an authentication failure |
 | `401`, no body | versions | Log in again once and retry once; on a second `401`, fail |
 | `403` `ErrorResponse` | versions | Fail; the vendor is not authorised for the candidate |
@@ -198,11 +209,12 @@ Answers JReleaser handles:
    a write triggers at most one fresh login and one retry of that write.
 6. **The prerelease flag and `command` decide the tag.** A prerelease is tagged `latest` on
    every row. Otherwise `MAJOR` tags every row `stable`, plus `latest` unless the current
-   `latest` holder on that platform is a newer version. `MINOR` sends no `stable`.
+   `latest` holder on that platform is a newer version under the project's `versionPattern`.
+   A holder that cannot be compared does not block `latest`. `MINOR` omits `tags`.
 7. **Platforms map by the table, or are skipped.** There is no fallback platform.
 8. **Every computed checksum is sent.** `md5sum`, `sha256sum` and `sha512sum` are sent when
    the artifact has that hash. No other algorithm is sent.
-9. **Dry runs never log in or write.** They validate only.
+9. **Dry runs never log in or write.** They validate and read the `latest` holder only.
 10. **No broadcast.** Nothing in JReleaser calls an SDKMAN announce endpoint.
 
 ## Rollout
@@ -257,10 +269,12 @@ Feature: Publishing to the SDKMAN State API
   Scenario: A final release is published and becomes the default
     Given candidate "jpx" with artifacts for linux-x86_64 and osx-aarch_64
       And the release is not a prerelease
+      And "jpx 1.1.0" holds latest on both platforms
     When JReleaser publishes "jpx 1.2.0"
     Then both rows are sent to POST /validate/versions before any login
+      And the latest holder is read for both platforms before any login
       And JReleaser logs in once with POST /login
-      And POST /versions is sent for LINUX_X64 and MAC_ARM64 with tags ["stable"]
+      And POST /versions is sent for LINUX_X64 and MAC_ARM64 with tags ["stable", "latest"]
       And each request carries "Authorization: Bearer <token>"
 
   Scenario: A prerelease is tagged latest and leaves the default alone
@@ -284,7 +298,7 @@ Feature: Publishing to the SDKMAN State API
     Given the release is not a prerelease
       And command is MINOR
     When JReleaser publishes "jpx 1.2.1"
-    Then no row is sent with the tag "stable"
+    Then no row is sent with a "tags" field
       And no deprecation nag names sdkman.command
 
   Scenario: A refused row stops the release before login
@@ -372,13 +386,14 @@ Feature: Publishing to the SDKMAN State API
 - [ ] The SDKMAN announcer and packager expose `username`, `password` and `apiHost` in the model, the Gradle DSL and the generated JSON schema; `password` is sanitised in `asMap`
 - [ ] `username`/`password` resolve from the scoped environment variables, then `JRELEASER_SDKMAN_USERNAME`/`JRELEASER_SDKMAN_PASSWORD`, then the parent configuration
 - [ ] Setting `consumerKey` or `consumerToken` nags (deprecated since 1.28.0, removed in 2.0.0) and fails validation naming the new properties
-- [ ] `command: MINOR` publishes without `stable`; `MAJOR` tags `stable`; neither nags
+- [ ] `command: MINOR` rows omit `tags`; `MAJOR` tags `stable`; neither nags
 - [ ] Every row of a candidate is sent to `POST /validate/versions` before any login or write; one refused row means nothing is written
 - [ ] A run logs in at most once per API host and username, plus at most one fresh login and one retry per write refused with `401`
 - [ ] A prerelease tags every row `latest`; any other `MAJOR` release tags every row `stable`, plus `latest` unless a newer version holds `latest` on that platform
 - [ ] Platforms map per the table; unmapped platforms are skipped with a warning, with no fallback
 - [ ] Every computed `md5sum`, `sha256sum` and `sha512sum` is sent; no other algorithm is
 - [ ] A dry run validates every row and never logs in or writes
+- [ ] A `MAJOR` final release reads `GET /versions/{candidate}/tags/latest?platform=<P>` before login; a `404` or an incomparable holder gives the row `latest`, a newer holder keeps it, and any other failure stops the release before a write
 - [ ] Errors carry State's HTTP status and its `error`/`message` or `failures`, and never a credential
 - [ ] `announce.sdkman` still publishes when no SDKMAN packager is configured, and never broadcasts
 - [ ] `validation_skdman_disable` is renamed to `validation_sdkman_disable` in every message bundle
