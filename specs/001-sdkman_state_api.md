@@ -362,6 +362,20 @@ Feature: Publishing to the SDKMAN State API
       And no announce endpoint is called
 ```
 
+## Known Limitations
+
+The `latest` check relies on JReleaser's existing version comparators, which have two weak
+spots. Neither is fixed here.
+
+- **Prerelease labels compare as text.** `SemanticVersion.compareTo` orders the tag part
+  lexically, so `1.3.0-RC10` sorts below `1.3.0-RC2`. Today's rule never meets this: a
+  prerelease takes `latest` without a comparison, and a final release has no tag part, so a
+  holder with the same core always compares as older. It becomes a defect if the rule is ever
+  extended to compare two prereleases.
+- **`CUSTOM` versions are never really compared.** `CustomVersion.compareTo` is a plain string
+  comparison (`1.10.0` sorts below `1.9.0`), so a `CUSTOM` project's `MAJOR` final release
+  always takes `latest`, with a warning, even when a newer version holds it.
+
 ## Out of Scope
 
 - **Any route back to the vendor API.** There is no fallback, switch or dual mode.
