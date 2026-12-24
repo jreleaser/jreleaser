@@ -17,12 +17,22 @@
  */
 package org.jreleaser.sdk.commons;
 
+import org.jreleaser.logging.SimpleJReleaserLoggerAdapter;
+import org.jreleaser.model.api.JReleaserCommand;
+import org.jreleaser.model.api.JReleaserContext.Mode;
+import org.jreleaser.model.internal.JReleaserContext;
+import org.jreleaser.model.internal.JReleaserModel;
+import org.jreleaser.model.internal.deploy.maven.GithubMavenDeployer;
+import org.jreleaser.model.spi.deploy.DeployException;
+import org.jreleaser.model.spi.deploy.maven.Deployable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -139,6 +149,87 @@ class AbstractMavenDeployerTest {
         var result = AbstractMavenDeployer.DeployableCollector.parsePom(path);
 
         assertThat(result.relocated).isFalse();
+    }
+
+    @Test
+    void dryrunDoesNotDeleteExistingPackages() throws Exception {
+        var deployer = deployer(true);
+
+        deployer.deploy("test");
+
+        assertThat(deployer.deleteCalls).isZero();
+    }
+
+    @Test
+    void existingPackagesAreDeletedWhenNotDryrun() throws Exception {
+        var deployer = deployer(false);
+
+        deployer.deploy("test");
+
+        assertThat(deployer.deleteCalls).isEqualTo(1);
+    }
+
+    // The staging repository is empty, so that nothing is uploaded when dryrun is off.
+    private RecordingMavenDeployer deployer(boolean dryrun) throws IOException {
+        var model = new GithubMavenDeployer();
+        model.setUrl("https://maven.pkg.github.com/acme/demo");
+        model.setPassword("token");
+        model.setStagingRepositories(List.of(Files.createDirectory(tempDir.resolve("staging")).toString()));
+
+        var context = new JReleaserContext(
+            new SimpleJReleaserLoggerAdapter(SimpleJReleaserLoggerAdapter.Level.WARN),
+            JReleaserContext.Configurer.CLI_YAML,
+            Mode.DEPLOY,
+            JReleaserCommand.DEPLOY,
+            new JReleaserModel(),
+            tempDir,
+            tempDir.resolve("settings.properties"),
+            tempDir.resolve("out"),
+            false,
+            dryrun,
+            false,
+            false,
+            false,
+            List.of(),
+            List.of());
+
+        var deployer = new RecordingMavenDeployer(context);
+        deployer.setDeployer(model);
+        return deployer;
+    }
+
+    private static class RecordingMavenDeployer extends AbstractMavenDeployer<org.jreleaser.model.api.deploy.maven.GithubMavenDeployer, GithubMavenDeployer> {
+        private GithubMavenDeployer deployer;
+        private int deleteCalls;
+
+        private RecordingMavenDeployer(JReleaserContext context) {
+            super(context);
+        }
+
+        @Override
+        public GithubMavenDeployer getDeployer() {
+            return deployer;
+        }
+
+        @Override
+        public void setDeployer(GithubMavenDeployer deployer) {
+            this.deployer = deployer;
+        }
+
+        @Override
+        public String getType() {
+            return org.jreleaser.model.api.deploy.maven.GithubMavenDeployer.TYPE;
+        }
+
+        @Override
+        public void deploy(String name) throws DeployException {
+            deployPackages();
+        }
+
+        @Override
+        protected void deleteExistingPackages(String baseUrl, String token, Set<Deployable> deployables) {
+            deleteCalls++;
+        }
     }
 
     private Path pom(String body) throws IOException {

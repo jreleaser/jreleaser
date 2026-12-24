@@ -639,7 +639,9 @@ public abstract class AbstractMavenDeployer<A extends org.jreleaser.model.api.de
         }
 
         // delete existing packages (if any)
-        deleteExistingPackages(baseUrl, token, deployables);
+        if (!context.isDryrun()) {
+            deleteExistingPackages(baseUrl, token, deployables);
+        }
 
         for (Deployable deployable : deployables) {
             if (deployable.isSignature() || deployable.isChecksum()) continue;
