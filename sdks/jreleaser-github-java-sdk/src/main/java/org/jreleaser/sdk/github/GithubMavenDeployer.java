@@ -22,10 +22,7 @@ import org.jreleaser.model.internal.JReleaserContext;
 import org.jreleaser.model.spi.deploy.DeployException;
 import org.jreleaser.model.spi.deploy.maven.Deployable;
 import org.jreleaser.sdk.commons.AbstractMavenDeployer;
-import org.jreleaser.sdk.github.api.GhPackageVersion;
 
-import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -81,20 +78,7 @@ public class GithubMavenDeployer extends AbstractMavenDeployer<org.jreleaser.mod
                 deployer.getConnectTimeout(),
                 deployer.getReadTimeout());
 
-            List<GhPackageVersion> ghPackageVersions = api.listPackageVersions(packageType, packageName);
-            if (ghPackageVersions.isEmpty()) return;
-
-            if (ghPackageVersions.size() == 1) {
-                api.deletePackage(packageType, packageName);
-            } else {
-                Optional<GhPackageVersion> ghPackageVersion = ghPackageVersions.stream()
-                    .filter(pv -> pv.getName().equals(packageVersion))
-                    .findFirst();
-
-                if (ghPackageVersion.isPresent()) {
-                    api.deletePackageVersion(packageType, packageType, packageVersion);
-                }
-            }
+            api.deleteExistingPackageVersion(packageType, packageName, packageVersion);
         } catch (Exception e) {
             context.getLogger().debug(RB.$("ERROR_github_delete_package", deployer.getUsername(),
                 packageType,
