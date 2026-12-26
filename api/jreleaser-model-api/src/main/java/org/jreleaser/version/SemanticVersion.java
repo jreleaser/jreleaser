@@ -153,11 +153,21 @@ public class SemanticVersion implements Version<SemanticVersion> {
             }
         }
 
-        if (result == 0 && isNotBlank(tag)) {
-            result = isNotBlank(other.tag) ? tag.compareTo(other.tag) : -1;
+        if (result == 0) {
+            if (isNotBlank(tag)) {
+                // A version with a pre-release tag has lower precedence than the
+                // same version without one (1.0.0-alpha < 1.0.0).
+                result = isNotBlank(other.tag) ? tag.compareTo(other.tag) : -1;
+            } else if (isNotBlank(other.tag)) {
+                result = 1;
+            }
         }
-        if (result == 0 && isNotBlank(build)) {
-            result = isNotBlank(other.build) ? build.compareTo(other.build) : -1;
+        if (result == 0) {
+            if (isNotBlank(build)) {
+                result = isNotBlank(other.build) ? build.compareTo(other.build) : -1;
+            } else if (isNotBlank(other.build)) {
+                result = 1;
+            }
         }
 
         return result;
