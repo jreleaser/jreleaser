@@ -636,6 +636,26 @@ class Github {
         }
     }
 
+    /**
+     * Deletes the given version of a package, if it exists. GitHub Packages does not allow removing the
+     * last remaining version of a package, so the whole package is deleted in that case. Other versions
+     * are never touched.
+     */
+    void deleteExistingPackageVersion(String packageType, String packageName, String packageVersion) throws IOException, RestAPIException {
+        List<GhPackageVersion> versions = listPackageVersions(packageType, packageName);
+
+        Optional<GhPackageVersion> existing = versions.stream()
+            .filter(pv -> packageVersion.equals(pv.getName()))
+            .findFirst();
+        if (existing.isEmpty()) return;
+
+        if (versions.size() == 1) {
+            deletePackage(packageType, packageName);
+        } else {
+            deletePackageVersion(packageType, packageName, existing.get().getId());
+        }
+    }
+
     void deletePackageVersion(String packageType, String packageName, String packageVersion) throws RestAPIException {
         context.getLogger().debug(RB.$("github.delete.package.version"), packageVersion, packageName);
 
