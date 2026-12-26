@@ -75,7 +75,7 @@ jobs:
           restore-keys: ${{ runner.os }}-m2
 
       - name: Install unzip
-        if: ${{ matrix.job.os == 'windows-latest' }}
+        if: ${{ matrix.job.os == 'windows-2025' }}
         run: choco install unzip -y
 
       - name: Prepare
@@ -439,7 +439,7 @@ jobs:
           restore-keys: ${{ runner.os }}-m2
 
       - name: Install unzip
-        if: ${{ matrix.job.os == 'windows-latest' }}
+        if: ${{ matrix.job.os == 'windows-2025' }}
         run: choco install unzip -y
 
       - name: Prepare

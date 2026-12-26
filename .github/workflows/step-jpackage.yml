@@ -45,7 +45,7 @@ jobs:
           path: out/jreleaser/assemble/jreleaser-standalone/jlink
 
       - name: Install unzip
-        if: ${{ matrix.job.runner == 'windows-latest' }}
+        if: ${{ matrix.job.runner == 'windows-2025' }}
         run: choco install unzip -y
 
       - name: Expand jlink
