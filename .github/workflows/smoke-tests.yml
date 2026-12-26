@@ -74,6 +74,10 @@ jobs:
           key: setup-java-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
 
+      - name: Install unzip
+        if: ${{ matrix.job.os == 'windows-latest' }}
+        run: choco install unzip -y
+
       - name: Prepare
         shell: bash
         run: |
@@ -433,6 +437,10 @@ jobs:
           path: ~/.m2/repository
           key: setup-java-${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-m2
+
+      - name: Install unzip
+        if: ${{ matrix.job.os == 'windows-latest' }}
+        run: choco install unzip -y
 
       - name: Prepare
         shell: bash
