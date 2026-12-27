@@ -119,6 +119,9 @@ class ReleaseSdkmanCommandTest {
             "   \"sha512sum\": \"" + version.getSha512sum() + "\",\n" +
             "   \"tags\": [\"stable\"]\n" +
             "}");
+
+        verify(1, postRequestedFor(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT)));
+        verify(1, postRequestedFor(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT)));
     }
 
     @Test
@@ -161,6 +164,9 @@ class ReleaseSdkmanCommandTest {
                 "   \"tags\": [\"stable\"]\n" +
                 "}");
         }
+
+        verify(1, postRequestedFor(urlEqualTo(ApiEndpoints.LOGIN_ENDPOINT)));
+        verify(3, postRequestedFor(urlEqualTo(ApiEndpoints.VERSIONS_ENDPOINT)));
     }
 
     @Test

@@ -102,6 +102,8 @@ public class Sdkman {
         }
 
         for (Map.Entry<String, Version> entry : versions.entrySet()) {
+            boolean authFailure = false;
+
             Version payload = Version.of(
                 entry.getValue().getCandidate(),
                 entry.getValue().getVersion(),
@@ -123,6 +125,11 @@ public class Sdkman {
                 wrap(() -> api.release(payload));
             } catch (RestAPIException e) {
                 unauthorized++;
+                authFailure = true;
+            }
+
+            if (!authFailure) {
+                continue;
             }
 
             if (unauthorized < 2) {

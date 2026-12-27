@@ -161,12 +161,14 @@ public class SdkmanPackagerProcessor extends AbstractPackagerProcessor<SdkmanPac
             }
 
             Set<String> tags = new LinkedHashSet<>();
-            if (context.getModel().getRelease().getReleaser().isPrerelease()) {
+            if (context.getModel().getRelease().getReleaser().isPrerelease() ||
+                Sdkman.Command.MAJOR.equals(packager.getCommand())) {
                 tags.add(LATEST);
                 tags.add(STABLE);
-            } else if (Sdkman.Command.MAJOR.equals(packager.getCommand())) {
-                tags.add(STABLE);
             }
+
+            // TODO: major releases should not get "latest" automatically.
+            // Rather, check the candidate version is greater than the latest
 
             versions.put(platform, org.jreleaser.model.api.packagers.SdkmanPackager.Version.of(
                 packager.getCandidate(),
