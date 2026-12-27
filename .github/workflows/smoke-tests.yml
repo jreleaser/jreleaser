@@ -25,9 +25,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: xcode-27,     args: '--exclude-packager docker' }
-          - { os: ubuntu-26.04, args: '' }
-          - { os: windows-2025, args: '--exclude-packager docker' }
+          - { os: macos-latest,   args: '--exclude-packager docker' }
+          - { os: ubuntu-latest,  args: '' }
+          - { os: windows-latest, args: '--exclude-packager docker' }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
@@ -75,7 +75,7 @@ jobs:
           restore-keys: ${{ runner.os }}-m2
 
       - name: Install unzip
-        if: ${{ matrix.job.os == 'windows-2025' }}
+        if: ${{ matrix.job.os == 'windows-latest' }}
         run: choco install unzip -y
 
       - name: Prepare
@@ -209,9 +209,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: xcode-27,     args: '--exclude-packager docker' }
-          - { os: ubuntu-26.04, args: '' }
-          - { os: windows-2025, args: '--exclude-packager docker' }
+          - { os: macos-latest,   args: '--exclude-packager docker' }
+          - { os: ubuntu-latest,  args: '' }
+          - { os: windows-latest, args: '--exclude-packager docker' }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
@@ -389,9 +389,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: xcode-27,     args: '-Djreleaser.excluded.packagers=docker' }
-          - { os: ubuntu-26.04, args: '' }
-          - { os: windows-2025, args: '-Djreleaser.excluded.packagers=docker' }
+          - { os: macos-latest,   args: '-Djreleaser.excluded.packagers=docker' }
+          - { os: ubuntu-latest,  args: '' }
+          - { os: windows-latest, args: '-Djreleaser.excluded.packagers=docker' }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
@@ -439,7 +439,7 @@ jobs:
           restore-keys: ${{ runner.os }}-m2
 
       - name: Install unzip
-        if: ${{ matrix.job.os == 'windows-2025' }}
+        if: ${{ matrix.job.os == 'windows-latest' }}
         run: choco install unzip -y
 
       - name: Prepare
@@ -571,9 +571,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: xcode-27,     args: '--exclude-packager docker' }
-          - { os: ubuntu-26.04, args: '' }
-          - { os: windows-2025, args: '--exclude-packager docker' }
+          - { os: macos-latest,   args: '--exclude-packager docker' }
+          - { os: ubuntu-latest,  args: '' }
+          - { os: windows-latest, args: '--exclude-packager docker' }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
@@ -761,9 +761,9 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { os: xcode-27,     args: '-Djreleaser.excluded.packagers=docker' }
-          - { os: ubuntu-26.04, args: '' }
-          - { os: windows-2025, args: '-Djreleaser.excluded.packagers=docker' }
+          - { os: macos-latest,   args: '-Djreleaser.excluded.packagers=docker' }
+          - { os: ubuntu-latest,  args: '' }
+          - { os: windows-latest, args: '-Djreleaser.excluded.packagers=docker' }
     runs-on: ${{ matrix.job.os }}
     steps:
       - name: Checkout
@@ -939,7 +939,7 @@ jobs:
     strategy:
       fail-fast: true
       matrix:
-        os: [ubuntu-26.04, xcode-27, windows-2025]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -996,7 +996,7 @@ jobs:
     needs: [ precheck, build-cli, build-tool, build-ant, build-gradle, build-maven, unit-tests ]
     if: ${{ endsWith(needs.precheck.outputs.version, '-SNAPSHOT') }}
     continue-on-error: true
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1048,7 +1048,7 @@ jobs:
     needs: [ precheck, build-cli, build-tool, build-ant, build-gradle, build-maven, unit-tests ]
     if: ${{ endsWith(needs.precheck.outputs.version, '-SNAPSHOT') }}
     continue-on-error: true
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1105,7 +1105,7 @@ jobs:
     needs: [ precheck, build-cli, build-tool, build-ant, build-gradle, build-maven, unit-tests ]
     if: ${{ endsWith(needs.precheck.outputs.version, '-SNAPSHOT') }}
     continue-on-error: true
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

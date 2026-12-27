@@ -20,10 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { runner: ubuntu-26.04,     platform: linux-x86_64,   platformReplaced: linux-x86_64,   jdkOs: Linux }
+          - { runner: ubuntu-latest,    platform: linux-x86_64,   platformReplaced: linux-x86_64,   jdkOs: Linux }
           - { runner: ubuntu-26.04-arm, platform: linux-aarch_64, platformReplaced: linux-aarch64,  jdkOs: LinuxArm }
-          - { runner: xcode-27,         platform: osx-aarch_64,   platformReplaced: osx-aarch64,    jdkOs: OsxArm }
-          - { runner: windows-2025,     platform: windows-x86_64, platformReplaced: windows-x86_64, jdkOs: Windows }
+          - { runner: macos-latest,     platform: osx-aarch_64,   platformReplaced: osx-aarch64,    jdkOs: OsxArm }
+          - { runner: windows-latest,   platform: windows-x86_64, platformReplaced: windows-x86_64, jdkOs: Windows }
     runs-on: ${{ matrix.job.runner }}
     steps:
       - name: Checkout
@@ -45,7 +45,7 @@ jobs:
           path: out/jreleaser/assemble/jreleaser-standalone/jlink
 
       - name: Install unzip
-        if: ${{ matrix.job.runner == 'windows-2025' }}
+        if: ${{ matrix.job.runner == 'windows-latest' }}
         run: choco install unzip -y
 
       - name: Expand jlink

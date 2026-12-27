@@ -20,10 +20,10 @@ jobs:
       fail-fast: false
       matrix:
         job:
-          - { runner: ubuntu-26.04,     jdkOs: Linux }
+          - { runner: ubuntu-latest,    jdkOs: Linux }
           - { runner: ubuntu-26.04-arm, jdkOs: LinuxArm }
-          - { runner: xcode-27,         jdkOs: OsxArm }
-          - { runner: windows-2025,     jdkOs: Windows }
+          - { runner: macos-latest,     jdkOs: OsxArm }
+          - { runner: windows-latest,   jdkOs: Windows }
     runs-on: ${{ matrix.job.runner }}
     steps:
       - name: Checkout
