@@ -23,7 +23,7 @@ jobs:
           - { runner: ubuntu-latest,    jdkOs: Linux }
           - { runner: ubuntu-22.04-arm, jdkOs: LinuxArm }
           - { runner: macos-15-intel,   jdkOs: Osx }
-          - { runner: macos-15,         jdkOs: OsxArm }
+          - { runner: macos-26,         jdkOs: OsxArm }
           - { runner: windows-latest,   jdkOs: Windows }
     runs-on: ${{ matrix.job.runner }}
     steps:
