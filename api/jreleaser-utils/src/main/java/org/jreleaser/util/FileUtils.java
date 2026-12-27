@@ -39,6 +39,7 @@ import org.apache.commons.compress.compressors.xz.XZCompressorOutputStream;
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorInputStream;
 import org.apache.commons.compress.compressors.zstandard.ZstdCompressorOutputStream;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.io.function.IOFunction;
 import org.jreleaser.bundle.RB;
 import org.jreleaser.logging.JReleaserLogger;
 
@@ -639,85 +640,69 @@ public final class FileUtils {
     private static void unpackArchive(String basename, File destinationDir, ArchiveInputStream<?> in) throws IOException {
         ArchiveEntry entry = null;
         while (null != (entry = in.getNextEntry())) {
-            if (!in.canReadEntryData(entry)) {
-                // log something?
-                continue;
-            }
-
-            String entryName = entry.getName();
-            if (isNotBlank(basename) && entryName.startsWith(basename) && entryName.length() > basename.length() + 1) {
-                entryName = entryName.substring(basename.length());
-            }
-
-            File file = new File(destinationDir, entryName);
-            String destDirPath = destinationDir.getCanonicalPath();
-            String destFilePath = file.getCanonicalPath();
-            if (!destFilePath.startsWith(destDirPath + File.separator)) {
-                throw new IOException(RB.$("ERROR_files_unpack_outside_target", entry.getName()));
-            }
-
-            if (entry.isDirectory()) {
-                if (!file.isDirectory() && !file.mkdirs()) {
-                    throw new IOException(RB.$("ERROR_files_unpack_fail_dir", file));
-                }
-            } else {
-                File parent = file.getParentFile();
-                if (!parent.isDirectory() && !parent.mkdirs()) {
-                    throw new IOException(RB.$("ERROR_files_unpack_fail_dir", parent));
-                }
-
-                if (isSymbolicLink(entry)) {
-                    Files.createSymbolicLink(file.toPath(), Paths.get(getLinkName(in, entry)));
-                } else {
-                    try (OutputStream o = Files.newOutputStream(file.toPath())) {
-                        IOUtils.copy(in, o);
-                        Files.setLastModifiedTime(file.toPath(), FileTime.from(entry.getLastModifiedDate().toInstant()));
-                        chmod(file, getEntryMode(entry, file));
-                    }
-                }
-            }
+            unpackArchiveEntry(basename, destinationDir, entry,
+                in::canReadEntryData,
+                e -> getLinkName(in, e),
+                e -> in);
         }
     }
 
     private static void unpackArchive(String basename, File destinationDir, ZipFile zipFile) throws IOException {
         Enumeration<ZipArchiveEntry> entries = zipFile.getEntries();
         while (entries.hasMoreElements()) {
-            ZipArchiveEntry entry = entries.nextElement();
-            if (!zipFile.canReadEntryData(entry)) {
-                // log something?
-                continue;
+            unpackArchiveEntry(basename, destinationDir, entries.nextElement(),
+                e -> zipFile.canReadEntryData((ZipArchiveEntry) e),
+                e -> zipFile.getUnixSymlink((ZipArchiveEntry) e),
+                e -> zipFile.getInputStream((ZipArchiveEntry) e));
+        }
+    }
+
+    private static void unpackArchiveEntry(String basename, File destinationDir, ArchiveEntry entry,
+                                           IOFunction<ArchiveEntry, Boolean> canReadEntry,
+                                           IOFunction<ArchiveEntry, String> symlinkExtractor,
+                                           IOFunction<ArchiveEntry, InputStream> inputStreamProvider) throws IOException {
+        if (!canReadEntry.apply(entry)) {
+            // log something?
+            return;
+        }
+
+        String entryName = entry.getName();
+        if (isNotBlank(basename) && entryName.startsWith(basename) && entryName.length() > basename.length() + 1) {
+            entryName = entryName.substring(basename.length());
+        }
+
+        File file = new File(destinationDir, entryName);
+        String destDirPath = destinationDir.getCanonicalPath();
+        String destFilePath = file.getCanonicalPath();
+        if (!destFilePath.startsWith(destDirPath + File.separator)) {
+            throw new IOException(RB.$("ERROR_files_unpack_outside_target", entry.getName()));
+        }
+
+        if (entry.isDirectory()) {
+            if (!file.isDirectory() && !file.mkdirs()) {
+                throw new IOException(RB.$("ERROR_files_unpack_fail_dir", file));
+            }
+        } else {
+            File parent = file.getParentFile();
+            if (!parent.isDirectory() && !parent.mkdirs()) {
+                throw new IOException(RB.$("ERROR_files_unpack_fail_dir", parent));
             }
 
-            String entryName = entry.getName();
-            if (isNotBlank(basename) && entryName.startsWith(basename) && entryName.length() > basename.length() + 1) {
-                entryName = entryName.substring(basename.length());
-            }
-
-            File file = new File(destinationDir, entryName);
-            String destDirPath = destinationDir.getCanonicalPath();
-            String destFilePath = file.getCanonicalPath();
-            if (!destFilePath.startsWith(destDirPath + File.separator)) {
-                throw new IOException(RB.$("ERROR_files_unpack_outside_target", entry.getName()));
-            }
-
-            if (entry.isDirectory()) {
-                if (!file.isDirectory() && !file.mkdirs()) {
-                    throw new IOException(RB.$("ERROR_files_unpack_fail_dir", file));
+            if (isSymbolicLink(entry)) {
+                Path linkTarget = Paths.get(symlinkExtractor.apply(entry));
+                if (linkTarget.isAbsolute()) {
+                    throw new IOException(RB.$("ERROR_files_link_is_absolute", linkTarget));
                 }
+                Path relativeTarget = file.toPath().getParent().relativize(linkTarget).normalize().toRealPath();
+                if (relativeTarget.startsWith(destDirPath)) {
+                    throw new IOException(RB.$("ERROR_files_unpack_outside_target", entry.getName()));
+                }
+                Files.createSymbolicLink(file.toPath(), linkTarget);
             } else {
-                File parent = file.getParentFile();
-                if (!parent.isDirectory() && !parent.mkdirs()) {
-                    throw new IOException(RB.$("ERROR_files_unpack_fail_dir", parent));
-                }
-
-                if (entry.isUnixSymlink()) {
-                    Files.createSymbolicLink(file.toPath(), Paths.get(zipFile.getUnixSymlink(entry)));
-                } else {
-                    try (OutputStream o = Files.newOutputStream(file.toPath())) {
-                        IOUtils.copy(zipFile.getInputStream(entry), o);
-                        Files.setLastModifiedTime(file.toPath(), FileTime.from(entry.getLastModifiedDate().toInstant()));
-                        chmod(file, getEntryMode(entry, file));
-                    }
+                try (OutputStream o = Files.newOutputStream(file.toPath())) {
+                    IOUtils.copy(inputStreamProvider.apply(entry), o);
+                    Files.setLastModifiedTime(file.toPath(), FileTime.from(entry.getLastModifiedDate().toInstant()));
+                    chmod(file, getEntryMode(entry, file));
                 }
             }
         }
