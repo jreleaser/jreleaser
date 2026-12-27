@@ -1074,6 +1074,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "codes-by-utkarsh",
+      "name": "Utkarsh Srivastava",
+      "avatar_url": "https://avatars.githubusercontent.com/u/148378279?v=4",
+      "profile": "http://0xutkarsh.tech",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
