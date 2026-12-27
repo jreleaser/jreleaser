@@ -27,6 +27,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.io.IOException;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
@@ -34,10 +35,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.exactly;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -153,5 +156,66 @@ class GithubTest {
         assertThat(restAPIException).isNull();
         verify(deleteRequestedFor(urlPathEqualTo(ApiEndpoints.DELETE_TAG))
             .withHeader("Authorization", equalTo("Bearer GH_TOKEN")));
+    }
+
+    private Github packagesClient() {
+        return new Github(JReleaserContext.empty().asImmutable(),
+            api.baseUrl(),
+            "GH_TOKEN",
+            10000,
+            10000);
+    }
+
+    private void stubPackageVersions(String body) {
+        stubFor(get(urlPathEqualTo(ApiEndpoints.PACKAGE_VERSIONS))
+            .willReturn(aResponse()
+                .withStatus(200)
+                .withHeader("Content-Type", "application/json")
+                .withBody(body)));
+    }
+
+    @Test
+    @DisplayName("Github package cleanup keeps a single unrelated version")
+    void packageCleanup_singleUnrelatedVersion() throws IOException {
+        stubPackageVersions("[{\"id\": \"11\", \"name\": \"1.0.0\"}]");
+
+        packagesClient().deleteExistingPackageVersion("maven", ApiEndpoints.PACKAGE_NAME, "1.1.0-SNAPSHOT");
+
+        verify(exactly(0), deleteRequestedFor(anyUrl()));
+    }
+
+    @Test
+    @DisplayName("Github package cleanup deletes the package when its only version matches")
+    void packageCleanup_singleMatchingVersion() throws IOException {
+        stubPackageVersions("[{\"id\": \"11\", \"name\": \"1.1.0-SNAPSHOT\"}]");
+        stubFor(delete(urlEqualTo(ApiEndpoints.PACKAGE))
+            .willReturn(aResponse().withStatus(204)));
+
+        packagesClient().deleteExistingPackageVersion("maven", ApiEndpoints.PACKAGE_NAME, "1.1.0-SNAPSHOT");
+
+        verify(exactly(1), deleteRequestedFor(urlEqualTo(ApiEndpoints.PACKAGE)));
+    }
+
+    @Test
+    @DisplayName("Github package cleanup deletes only the matching version by id")
+    void packageCleanup_multipleVersions() throws IOException {
+        stubPackageVersions("[{\"id\": \"11\", \"name\": \"1.0.0\"}, {\"id\": \"22\", \"name\": \"1.1.0-SNAPSHOT\"}]");
+        stubFor(delete(urlEqualTo(ApiEndpoints.PACKAGE + "/versions/22"))
+            .willReturn(aResponse().withStatus(204)));
+
+        packagesClient().deleteExistingPackageVersion("maven", ApiEndpoints.PACKAGE_NAME, "1.1.0-SNAPSHOT");
+
+        verify(exactly(1), deleteRequestedFor(urlEqualTo(ApiEndpoints.PACKAGE + "/versions/22")));
+        verify(exactly(1), deleteRequestedFor(anyUrl()));
+    }
+
+    @Test
+    @DisplayName("Github package cleanup does nothing when no version matches")
+    void packageCleanup_noMatchingVersion() throws IOException {
+        stubPackageVersions("[{\"id\": \"11\", \"name\": \"1.0.0\"}, {\"id\": \"12\", \"name\": \"1.0.1\"}]");
+
+        packagesClient().deleteExistingPackageVersion("maven", ApiEndpoints.PACKAGE_NAME, "1.1.0-SNAPSHOT");
+
+        verify(exactly(0), deleteRequestedFor(anyUrl()));
     }
 }

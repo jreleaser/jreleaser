@@ -21,4 +21,7 @@ public class ApiEndpoints {
     public static final String SEARCH_USERS = "/search/users";
     public static final String GET_USER_JRELEASER = "/users/jreleaserbot";
     public static final String DELETE_TAG = "/repos/jreleaserbot/tests/git/refs/tags/test-tag";
+    public static final String PACKAGE_NAME = "org.example.demo";
+    public static final String PACKAGE = "/user/packages/maven/" + PACKAGE_NAME;
+    public static final String PACKAGE_VERSIONS = PACKAGE + "/versions";
 }
